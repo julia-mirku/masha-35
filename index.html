@@ -10,7 +10,7 @@
 <meta property="og:description" content="Торт пропал. Найти его может только Маша">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://julia-mirku.github.io/masha-35/">
-<meta property="og:image" content="https://julia-mirku.github.io/masha-35/cover.jpg">
+<meta property="og:image" content="https://julia-mirku.github.io/masha-35/cover.jpg?v=2">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='4' y='15' width='24' height='13' rx='3' fill='%23ff6f9f'/><path d='M4 19q4 5 8 0t8 0 8 0v-3H4z' fill='%23fff6e6'/><rect x='14.5' y='7' width='3' height='9' fill='%237fd6ff'/><path d='M16 1q4 4 0 7-4-3 0-7z' fill='%23ffb52e'/></svg>">
 <style>
 @font-face{font-family:Man;src:url(manrope-cyrillic.woff2) format("woff2");font-weight:200 800;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
@@ -22,18 +22,18 @@ body{background:radial-gradient(circle at 50% 30%,#2b3a78,#131a3d 70%)}
 canvas{display:block;width:100%;height:100%;touch-action:none}
 .big #stage{border-radius:26px;box-shadow:0 0 0 6px #0d1230,0 30px 80px #0009}
 #bar{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));display:flex;gap:8px;z-index:3}
-button{font:800 17px/1.15 Man,system-ui,sans-serif;color:#1b2450;border:3px solid #1b2450;border-radius:16px;background:#ffcf4a;padding:13px 20px;cursor:pointer;box-shadow:0 4px 0 #1b2450;transition:transform .08s,box-shadow .08s,background .15s;touch-action:manipulation}
-button:hover{background:#ffdc78}
+button{font:800 17px/1.15 Man,system-ui,sans-serif;color:#1b2450;border:3px solid #1b2450;border-radius:16px;background:linear-gradient(#ffe07f,#ffbf33);padding:13px 20px;cursor:pointer;box-shadow:0 4px 0 #1b2450;transition:transform .08s,box-shadow .08s,background .15s;touch-action:manipulation}
+button:hover{filter:brightness(1.06)}
 button:active{transform:translateY(4px);box-shadow:0 0 0 #1b2450}
 button:focus-visible{outline:3px solid #ff4f8b;outline-offset:3px}
-button.alt{background:#fff}button.alt:hover{background:#e6eefc}
+button.alt{background:linear-gradient(#fff,#e4ebfb)}
 #bar button{width:46px;height:46px;padding:0;border-radius:14px;background:#fff;display:grid;place-items:center}
 #bar button:hover{background:#ffe9a8}
 #bar svg{width:22px;height:22px}
 #ov{position:absolute;inset:0;z-index:5;display:none;place-items:center;padding:16px;background:#10173a99;overflow:auto;touch-action:pan-y}
 #ov.on{display:grid}
 #ov.clear{background:none;place-items:end center;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
-.card{width:100%;max-width:350px;background:#fffaf0;border:4px solid #1b2450;border-radius:26px;padding:22px 20px 20px;text-align:center;box-shadow:0 8px 0 #1b2450;animation:pop .28s cubic-bezier(.2,1.4,.5,1)}
+.card{width:100%;max-width:350px;background:linear-gradient(#fffdf6,#ffeedb);border:4px solid #1b2450;border-radius:26px;padding:22px 20px 20px;text-align:center;box-shadow:0 8px 0 #1b2450;animation:pop .28s cubic-bezier(.2,1.4,.5,1)}
 @keyframes pop{from{transform:scale(.85);opacity:0}}
 .card h2{font-size:25px;line-height:1.12;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
 .card p{margin-top:10px;font-size:16px;line-height:1.42;font-weight:600;text-wrap:pretty}
@@ -58,8 +58,9 @@ button.alt{background:#fff}button.alt:hover{background:#e6eefc}
 </div>
 <div id="ov"></div>
 </div>
-<script src="art.js"></script>
-<script src="games.js"></script>
-<script src="main.js"></script>
+<script src="gfx.js?v=2"></script>
+<script src="art.js?v=2"></script>
+<script src="games.js?v=2"></script>
+<script src="main.js?v=2"></script>
 </body>
 </html>

@@ -1,0 +1,55 @@
+'use strict';
+/* Свет, тени, свечение. Всё тяжёлое рисуется один раз и берётся готовым */
+const GL = {};
+function glow(x, y, r, col, a) {
+  let c = GL[col];
+  if (!c) {
+    c = GL[col] = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d'), z = q.createRadialGradient(64, 64, 0, 64, 64, 64);
+    z.addColorStop(0, 'rgba(' + col + ',1)'); z.addColorStop(.25, 'rgba(' + col + ',.5)'); z.addColorStop(.6, 'rgba(' + col + ',.12)'); z.addColorStop(1, 'rgba(' + col + ',0)'); q.fillStyle = z; q.fillRect(0, 0, 128, 128);
+  }
+  const p = g.globalAlpha, m = g.globalCompositeOperation; g.globalAlpha = p * (a === undefined ? .6 : a); g.globalCompositeOperation = 'lighter'; g.drawImage(c, x - r, y - r, r * 2, r * 2); g.globalAlpha = p; g.globalCompositeOperation = m;
+}
+const WARM = '255,190,96', PINK = '255,90,150', CYAN = '90,225,255', GOLD = '255,215,110', MOON = '190,205,255';
+/* свет слева сверху, тень справа снизу поверх уже нарисованного */
+function relight(x, y, w, h, k) {
+  g.globalCompositeOperation = 'source-atop'; const q = g.createLinearGradient(x + w * .15, y, x + w * .85, y + h);
+  q.addColorStop(0, `rgba(255,246,225,${.34 * k})`); q.addColorStop(.42, 'rgba(255,240,230,0)'); q.addColorStop(.58, 'rgba(60,30,110,0)'); q.addColorStop(1, `rgba(46,24,104,${.42 * k})`);
+  g.fillStyle = q; g.fillRect(x, y, w, h); g.globalCompositeOperation = 'source-over';
+}
+/* живой персонаж со светом: рисуется в свой холст, затем кладётся на сцену */
+const buf = document.createElement('canvas'), bufG = buf.getContext('2d');
+function lit(x, y, s, l, t, w, h, f) {
+  const z = Math.min(6, Math.max(1.5, s * k * dpr)), bw = Math.ceil(w * z), bh = Math.ceil(h * z);
+  if (buf.width < bw || buf.height < bh) { buf.width = Math.max(buf.width, bw); buf.height = Math.max(buf.height, bh); }
+  const keep = g; g = bufG; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, bw + 1, bh + 1); g.setTransform(z, 0, 0, z, l * z, t * z); f(); relight(-l, -t, w, h, .8); g = keep;
+  g.drawImage(buf, 0, 0, bw, bh, x - l * s, y - t * s, w * s, h * s);
+}
+const FL = [];
+function snowfall(t, n, a) {
+  if (!FL.length) for (const r of [3, 5, 9]) { const c = document.createElement('canvas'); c.width = c.height = r * 8; const q = c.getContext('2d'), m = r * 4, z = q.createRadialGradient(m, m, 0, m, m, m); z.addColorStop(0, 'rgba(255,255,255,1)'); z.addColorStop(r > 6 ? .2 : .45, 'rgba(255,255,255,.85)'); z.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = z; q.fillRect(0, 0, m * 2, m * 2); FL.push(c); }
+  const p = g.globalAlpha; n = n * QF | 0;
+  for (let i = 0; i < n; i++) {
+    const L = i % 9 === 0 ? 2 : i % 3 === 0 ? 1 : 0, r = [2.2, 3.6, 9][L], sp = [26, 44, 82][L] + i * 37 % 16, x = ((i * 97.3 + Math.sin(t * .7 + i) * 18 + t * (6 + L * 7)) % (W + 40) + W + 40) % (W + 40) - 20, y = (i * 61.7 + t * sp) % (H + 40) - 20;
+    g.globalAlpha = p * [.85, .8, .28][L] * (a || .9); g.drawImage(FL[L], x - r, y - r, r * 2, r * 2);
+  }
+  g.globalAlpha = p;
+}
+function stars(t, n, h) { for (let i = 0; i < n; i++) { const p = g.globalAlpha; g.globalAlpha = p * (.45 + .5 * Math.sin(t * 1.6 + i * 1.7)); g.fillStyle = '#fff'; const r = 1 + i % 3 * .45; g.fillRect((i * 83.3) % W, (i * 57.7) % h, r, r); g.globalAlpha = p; } }
+function aurora(t, y, a) {
+  const p = g.globalAlpha; g.save(); g.globalCompositeOperation = 'lighter';
+  for (let j = 0; j < 3; j++) { g.globalAlpha = p * a * (.7 + .3 * Math.sin(t * .5 + j)); g.beginPath(); for (let x = -20; x <= W + 20; x += 20) g.lineTo(x, y + j * 34 + Math.sin(x * .013 + t * .35 + j * 1.4) * 26); for (let x = W + 20; x >= -20; x -= 20) g.lineTo(x, y + j * 34 + 105 + Math.sin(x * .013 + t * .35 + j * 1.4 + .5) * 26); g.closePath(); const q = g.createLinearGradient(0, y + j * 34 - 26, 0, y + j * 34 + 130), c = ['80,255,190', '110,170,255', '255,110,200'][j]; q.addColorStop(0, `rgba(${c},0)`); q.addColorStop(.35, `rgba(${c},.5)`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fill(); }
+  g.restore(); g.globalAlpha = p;
+}
+/* гирлянда между двумя точками */
+function garland(x0, y0, x1, y1, sag, n, t) {
+  g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + sag * 2, x1, y1); g.strokeStyle = '#2a2f63'; g.lineWidth = 1.6; g.stroke();
+  for (let i = 1; i < n; i++) { const u = i / n, x = (1 - u) * (1 - u) * x0 + 2 * u * (1 - u) * (x0 + x1) / 2 + u * u * x1, y = (1 - u) * (1 - u) * y0 + 2 * u * (1 - u) * ((y0 + y1) / 2 + sag * 2) + u * u * y1 + 3, c = i % 4, on = .45 + .55 * Math.max(0, Math.sin(t * 3 + i * 1.9)); glow(x, y, 13, [GOLD, PINK, CYAN, '120,240,160'][c], on * .75); circ(x, y, 2.6, ['#ffe08a', '#ff8fb8', '#9cecff', '#a8f0bd'][c]); }
+}
+let vigH = 0, vig = null;
+function vignette() {
+  if (vigH !== H) { vigH = H; vig = document.createElement('canvas'); vig.width = 200; vig.height = Math.round(H / 2); const q = vig.getContext('2d'), z = q.createRadialGradient(100, H * .23, 60, 100, H * .25, H * .34); z.addColorStop(0, 'rgba(20,12,60,0)'); z.addColorStop(1, 'rgba(20,12,60,.34)'); q.fillStyle = z; q.fillRect(0, 0, 200, H / 2); }
+  g.drawImage(vig, 0, 0, W, H);
+}
+/* качество: если устройство не успевает, картинка чуть мягче, зато плавно */
+let QF = 1, qn = 0, qs = 0;
+function quality(ms) { if (ms > 120 || document.hidden) return; qs += ms; if (++qn < 75) return; const a = qs / qn; qn = qs = 0; if (a > 23 && cap > 1) { cap = Math.max(1, cap - .5); QF = Math.max(.4, QF - .25); fit(); } }
