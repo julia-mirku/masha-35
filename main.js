@@ -5,20 +5,21 @@ const KEY = 'masha35'; let save = { got: {}, rec: {}, bonus: 0, seen: 0, cake: 0
 try { save = Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 const IDS = ['order', 'lift', 'ice', 'net', 'bridge', 'tower'];
+const cakeOpen = () => pieces() === 6 && !!(save.lak || save.cake);
 const pieces = () => IDS.filter(k => save.got[k]).length;
 
 /* ---------- звук ---------- */
-let AC = null, muted = false, mGain = null, beat = 0, nextT = 0;
+let AC = null, muted = false, mGain = null;
 try { muted = localStorage.getItem(KEY + 'mute') === '1'; } catch (e) {}
 function audio() {
-  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); mGain = AC.createGain(); mGain.connect(AC.destination); } catch (e) { return; } }
+  if (!AC) { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} try { AC = new (window.AudioContext || window.webkitAudioContext)(); mGain = AC.createGain(); mGain.gain.value = muted ? 0 : 1; const z = AC.createDynamicsCompressor(); z.threshold.value = -8; z.ratio.value = 6; mGain.connect(z); z.connect(AC.destination); song('box'); } catch (e) { return; } }
   if (AC.state !== 'running') AC.resume().catch(() => {});
 }
-function tone(f, at0, d, v, type, f2) {
-  if (!AC || muted) return; const o = AC.createOscillator(), q = AC.createGain(), t = AC.currentTime + at0;
+function tone(f, at0, d, v, type, f2, dest) {
+  if (!AC || (muted && !dest)) return; const o = AC.createOscillator(), q = AC.createGain(), t = AC.currentTime + at0;
   o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
   q.gain.setValueAtTime(0.0001, t); q.gain.linearRampToValueAtTime(v, t + .012); q.gain.exponentialRampToValueAtTime(.0001, t + d);
-  o.connect(q); q.connect(mGain); o.start(t); o.stop(t + d + .03);
+  o.connect(q); q.connect(dest || mGain); o.start(t); o.stop(t + d + .03);
 }
 function snd(k) {
   if (k === 'good') { tone(660, 0, .1, .13); tone(990, .06, .14, .12); }
@@ -31,14 +32,10 @@ function snd(k) {
   else if (k === 'bell') { tone(988, 0, .5, .15, 'sine'); tone(784, .28, .7, .15, 'sine'); }
   else if (k === 'boom') tone(140, 0, .5, .14, 'triangle', 45);
 }
-const TUNE = [64, 0, 67, 71, 0, 69, 67, 0, 62, 0, 66, 69, 0, 67, 66, 0, 60, 0, 64, 67, 0, 69, 71, 0, 72, 71, 67, 0, 66, 0, 62, 0], BASS = [40, 47, 38, 45, 36, 43, 38, 47];
+// финал: та самая мелодия, что Юле понравилась, без изменений
 const HB = [[60, .75], [60, .25], [62, 1], [60, 1], [65, 1], [64, 2], [60, .75], [60, .25], [62, 1], [60, 1], [67, 1], [65, 2], [60, .75], [60, .25], [72, 1], [69, 1], [65, 1], [64, 1], [62, 1], [70, .75], [70, .25], [69, 1], [65, 1], [67, 1], [65, 2.5]];
-const hz = n => 440 * Math.pow(2, (n - 69) / 12);
-function happyBirthday() { let t = .1; for (const [n, d] of HB) { tone(hz(n), t, d * .46 + .1, .13); tone(hz(n - 12), t, d * .46, .05, 'sine'); t += d * .46; } nextT = (AC ? AC.currentTime : 0) + t + .5; }
-function music() {
-  if (!AC || AC.state !== 'running' || muted || document.hidden) return; const now = AC.currentTime; if (nextT < now) nextT = now + .05;
-  while (nextT < now + .18) { const n = TUNE[beat % 32], d = nextT - now; if (n) tone(hz(n), d, .3, .028); if (beat % 4 === 0) tone(hz(BASS[(beat / 4 | 0) % 8]), d, .5, .04, 'sine'); beat++; nextT += scene === play ? .155 : .2; }
-}
+const hz = n => 440 * Math.pow(2, (n - 69) / 12); let hbOut = null;
+function happyBirthday() { if (!AC || AC.state !== 'running') return .5; hbOut = AC.createGain(); hbOut.connect(mGain); let t = .1; for (const [n, d] of HB) { tone(hz(n), t, d * .46 + .1, .13, 0, 0, hbOut); tone(hz(n - 12), t, d * .46, .05, 'sine', 0, hbOut); t += d * .46; } return t + 1.4; }
 
 /* ---------- окно ---------- */
 let vw, vh, k = 1, dpr = 1, cap = 2.5;
@@ -67,14 +64,17 @@ const ACT = {
   cakeGo(v) { hide(); cakeStart(v === 'mic'); },
   party() { hide(); go(party); },
   tele(v) { hide(); if (scene !== map) go(map); ACT_help(v); },
-  list() { openList(); }
+  list() { openList(); },
+  gift() { hide(); save.got[cur] = 1; map.fly = { t: 0, n: IDS.indexOf(cur) }; store(); snd('bell'); go(map); },
+  fin() { snd('win'); show(card('Конец', `<p>Торт съеден, свечки задуты, рекорды остались. Их можно улучшать хоть до следующего дня рождения</p><div class="recs">${SPOTS.map(i => `<span>${GAMES[i].name}</span><b>${save.rec[i] || 0}</b>`).join('')}</div>`, [['map', 'Улучшать рекорды'], ['party', 'Ещё раз салют', 'alt']])); }
 };
 function ACT_help(v) {
   const G = GAMES[v], r = save.rec[v];
-  show(card(G.name, `<p>${G.how}</p><p class="sub">${save.got[v] ? 'Кусочек торта уже у тебя' : 'Кусочек торта за ' + G.goal + ' очков'}${r ? '. Рекорд: ' + r : ''}</p>${save.bonus ? '<div class="badge">Бонус от курьера включён</div>' : ''}`, [['play', 'Поехали', '', v], ['close', 'Потом', 'alt']]));
+  if (v === 'lakhta') { const n = pieces(); if (n < 6) return show(card('Лахта Центр', `<p>Самая высокая башня Европы пока молчит. Она заиграет, когда соберёшь все 6 кусочков</p><p class="sub">Сейчас: ${n} из 6</p>`, [['close', 'Понятно']])); return show(card(G.name, `<p>${G.how}</p>${save.lak ? `<p class="sub">Игра на рекорд: быстрее и три жизни${r ? '. Рекорд: ' + r : ''}</p>` : ''}`, [['play', save.lak ? 'На рекорд' : 'Играть', '', v], ['close', 'Потом', 'alt']])); }
+  show(card(G.name, `<p>${G.how}</p><p class="sub">${save.got[v] ? 'Кусочек уже твой, теперь игра на рекорд' : G.aim + ', и кусочек твой'}${r ? '. Рекорд: ' + r : ''}</p>${save.bonus ? '<div class="badge">Бонус от курьера включён</div>' : ''}`, [['play', save.got[v] ? 'На рекорд' : 'Поехали', '', v], ['close', 'Потом', 'alt']]));
 }
 function openList() {
-  show(`<div class="card" role="dialog"><h2>Все игры</h2><p class="sub">Кусочков торта: ${pieces()} из 6</p><div class="list">${IDS.map(i => `<button data-a="tele" data-v="${i}"><span>${GAMES[i].name}</span><i>${save.rec[i] ? 'рекорд ' + save.rec[i] : save.got[i] ? 'готово' : 'ещё не играла'}</i></button>`).join('')}${pieces() === 6 ? `<button data-a="cake"><span>Задуть свечки</span><i>${save.cake ? 'рекорд ' + save.cake.toFixed(1) + ' с' : 'торт ждёт'}</i></button>` : ''}</div><div class="row"><button data-a="${scene === play ? 'map' : 'close'}">${scene === play ? 'Выйти на карту' : 'Закрыть'}</button>${scene === play ? '<button class="alt" data-a="close">Продолжить игру</button>' : ''}</div></div>`);
+  show(`<div class="card" role="dialog"><h2>Все игры</h2><p class="sub">Кусочков торта: ${pieces()} из 6</p><div class="list">${IDS.map(i => `<button data-a="tele" data-v="${i}"><span>${GAMES[i].name}</span><i>${save.rec[i] ? 'рекорд ' + save.rec[i] : save.got[i] ? 'готово' : 'ещё не играла'}</i></button>`).join('')}${pieces() === 6 ? `<button data-a="tele" data-v="lakhta"><span>Огни Лахты</span><i>${save.rec.lakhta ? 'рекорд ' + save.rec.lakhta : 'башня ждёт'}</i></button>` : ''}${cakeOpen() ? `<button data-a="cake"><span>Задуть свечки</span><i>${save.cake ? 'рекорд ' + save.cake.toFixed(1) + ' с' : 'торт ждёт'}</i></button>` : ''}</div><div class="row"><button data-a="${scene === play ? 'map' : 'close'}">${scene === play ? 'Выйти на карту' : 'Закрыть'}</button>${scene === play ? '<button class="alt" data-a="close">Продолжить игру</button>' : ''}</div></div>`);
 }
 $('bList').onclick = () => { audio(); if (scene === title || scene === story) return; if (overlay) { if (!(scene === play && S && S.fin)) hide(); return; } openList(); };
 function muteUI() { $('sOn').style.display = muted ? 'none' : ''; $('sOff').style.display = muted ? '' : 'none'; if (mGain) mGain.gain.value = muted ? 0 : 1; }
@@ -132,8 +132,8 @@ function end() { save.seen = 1; store(); go(map); }
 /* ---------- карта ---------- */
 const MW = 1300, MH = 1500, CELL = 20, GW = MW / CELL, GH = MH / CELL;
 const v0 = (x, y, w, h) => { if (w > h) { g.fillRect(x, y + 7, w, 5); g.fillRect(x, y + h - 12, w, 5); } };
-const PTS = { order: [325, 372], lift: [470, 372], ice: [800, 640], net: [1120, 400], bridge: [740, 1016], tower: [810, 1392] };
-const LABEL = { order: 'Машин диван', lift: 'Парадная', ice: 'Озеро Долгое', net: 'SkyNet', bridge: 'Нева', tower: 'Крыши центра' };
+const PTS = { order: [325, 372], lift: [470, 372], ice: [800, 640], net: [1120, 400], bridge: [740, 1016], tower: [810, 1392], lakhta: [245, 984] }, SPOTS = [...IDS, 'lakhta'];
+const LABEL = { order: 'Машин диван', lift: 'Парадная', ice: 'Озеро Долгое', net: 'SkyNet', bridge: 'Нева', tower: 'Крыши центра', lakhta: 'Лахта' };
 const ROADS = [[190, 380, 1300, 38], [190, 700, 1300, 38], [170, 1010, 1300, 34], [120, 1400, 1300, 36], [560, -10, 38, 1520, 1], [930, -10, 38, 1520, 1]];
 let smoke = [], foot = [], cars = null, base0 = null, grid = null, M = { x: 398, y: 412, path: [], dir: 1, back: false, walk: false }, cou, gl, near = null, stick = null, camX = 0, camY = 0, say = null;
 function buildMap() {
@@ -195,8 +195,10 @@ function pathTo(tx, ty) {
   if (bd < 16 && p.length && free(tx, ty)) p[p.length - 1] = [tx, ty]; return p;
 }
 const ROUTE = [[579, 399], [579, 719], [949, 719], [949, 1027], [579, 1027], [579, 1417], [949, 1417], [949, 399]];
+const px1 = document.createElement('canvas'); px1.width = px1.height = 1;
+function mapLost() { try { const q = px1.getContext('2d', { willReadFrequently: true }); q.clearRect(0, 0, 1, 1); q.drawImage(base0, 300, 300, 1, 1, 0, 0, 1, 1); return q.getImageData(0, 0, 1, 1).data[3] === 0; } catch (e) { return false; } }
 const map = {
-  enter() { if (!base0) buildMap(); stick = null; M.path = []; near = null; for (const i of IDS) if (Math.hypot(PTS[i][0] - M.x, PTS[i][1] + 14 - M.y) < 27) near = i; if (!cou) { cou = { i: 2, x: 700, y: 719, wait: 0, flip: false }; gl = { x: 1000, y: 620, a: 0 }; } camX = clamp(M.x - W / 2, 0, MW - W); camY = clamp(M.y - H * .52, 0, MH - H); if (pieces() === 6 && !save.met) { save.met = 1; store(); setTimeout(() => { if (scene === map) { snd('bell'); show(card('Дзынь! Курьер', '<p>«Ваш заказ собирали 35 лет». Курьер привёз последнюю деталь, свечки. Торт целый и ждёт дома, на Королёва</p>', [['cake', 'К торту!'], ['close', 'Ещё погуляю', 'alt']])); } }, 500); } },
+  enter() { if (!base0 || mapLost()) { base0 = null; buildMap(); } stick = null; M.path = []; near = null; for (const i of SPOTS) if (Math.hypot(PTS[i][0] - M.x, PTS[i][1] + 14 - M.y) < 27) near = i; if (!cou) { cou = { i: 2, x: 700, y: 719, wait: 0, flip: false }; gl = { x: 1000, y: 620, a: 0 }; } camX = clamp(M.x - W / 2, 0, MW - W); camY = clamp(M.y - H * .52, 0, MH - H); if (pieces() === 6 && !save.met) { save.met = 1; store(); setTimeout(() => { if (scene === map) { snd('bell'); show(card('Дзынь! Курьер', '<p>Торт собран, свечки доставлены! Осталось позвать весь город на праздник. Сыграй ему на Лахта Центре</p>', [['play', 'На Лахту!', '', 'lakhta'], ['close', 'Дойду сама', 'alt']])); } }, 500); } },
   update(dt) {
     if (!cars) cars = [[300, 410, '#ffcf4a', 1, 74], [1100, 393, '#ff6f9f', -1, 60], [800, 730, '#7fd6ff', 1, 82], [420, 712, '#8ee0a8', -1, 66], [700, 1428, '#ff9a5a', 1, 70], [1000, 1410, '#c9a2ff', -1, 58], [1000, 1034, '#fff', 1, 64]];
     for (const c of cars) { const ax = (M.x - c[0]) * c[3], stop = Math.abs(M.y - c[1]) < 26 && ax > -8 && ax < 66; c[5] = lerp(c[5] === undefined ? 1 : c[5], stop ? 0 : 1, Math.min(1, dt * 6)); c[0] += c[3] * c[4] * c[5] * dt; if (c[0] > MW + 40) c[0] = 200; if (c[0] < 200) c[0] = c[3] > 0 ? 200 : MW + 40; }
@@ -209,7 +211,7 @@ const map = {
     camX += (clamp(M.x - W / 2, 0, MW - W) - camX) * Math.min(1, dt * 7); camY += (clamp(M.y - H * .52, 0, MH - H) - camY) * Math.min(1, dt * 7);
     if (say) { say.t -= dt; if (say.t < 0) say = null; } if (overlay) return;
     // места
-    let n = null; for (const i of IDS) if (Math.hypot(PTS[i][0] - M.x, PTS[i][1] + 14 - M.y) < 27) n = i; if (pieces() === 6 && Math.hypot(398 - M.x, 392 - M.y) < 22) n = 'cake';
+    let n = null; for (const i of SPOTS) if (Math.hypot(PTS[i][0] - M.x, PTS[i][1] + 14 - M.y) < 27) n = i; if (cakeOpen() && Math.hypot(398 - M.x, 392 - M.y) < 22) n = 'cake';
     if (n && n !== near) { near = n; M.path = []; stick = null; snd('good'); if (n === 'cake') show(card('Торт ждёт', '<p>Все кусочки на месте. 35 свечек горят, пора задувать</p>', [['cake', 'К торту!'], ['close', 'Потом', 'alt']])); else ACT_help(n); } if (!n) near = null;
     // курьер
     if (cou.wait > 0) cou.wait -= dt; const [cx, cy] = ROUTE[cou.i], cd = Math.hypot(cx - cou.x, cy - cou.y); if (cd < 4) cou.i = (cou.i + 1) % ROUTE.length; else { cou.x += (cx - cou.x) / cd * 92 * dt; cou.y += (cy - cou.y) / cd * 92 * dt; if (Math.abs(cx - cou.x) > 5) cou.flip = cx < cou.x; }
@@ -226,44 +228,61 @@ const map = {
     if (vis(407, 320, 150)) garland(300, 214, 515, 214, 13, 15, T); if (vis(1110, 300, 160)) garland(1004, 300, 1216, 300, 12, 13, T + 1); for (const ry of [470, 640, 790, 930, 1260, 1340]) for (const rx of [556, 926]) if (vis(rx, ry, 60)) garland(rx, ry, rx + 46, ry, 7, 6, T + ry);
     if (M.path.length) { const e = M.path[M.path.length - 1]; ell(e[0], e[1], 13 + Math.sin(T * 7) * 3, 6 + Math.sin(T * 7) * 1.5, null, '#ff3f86', 3); }
     duck(690 + Math.sin(T * .3) * 22, 552, .72, T, Math.cos(T * .3) < 0); duck(822 + Math.sin(T * .4 + 2) * 18, 574, .62, T, Math.cos(T * .4 + 2) < 0);
-    for (const i of IDS) { const [a, b] = PTS[i], on = save.got[i]; if (!vis(a, b, 70)) continue; at(a, b + 14, 1, () => { g.scale(1, .5); glow(0, 0, 48, on ? '110,240,160' : PINK, .75); }); ell(a, b + 14, 22 + Math.sin(T * 4) * 2, 9, on ? '#7fe0a355' : '#ff6f9f55', on ? '#35ad70' : '#ff3f86', 2.500); }
+    for (const i of SPOTS) { const [a, b] = PTS[i], on = i === 'lakhta' ? save.lak : save.got[i]; if (!vis(a, b, 70)) continue; at(a, b + 14, 1, () => { g.scale(1, .5); glow(0, 0, 48, on ? '110,240,160' : PINK, .75); }); ell(a, b + 14, 22 + Math.sin(T * 4) * 2, 9, on ? '#7fe0a355' : '#ff6f9f55', on ? '#35ad70' : '#ff3f86', 2.500); }
     const draw = [[M.y, () => masha(M.x, M.y, .92, { t: T, pose: M.walk ? 'walk' : 'stand', flip: M.dir < 0, back: M.back && M.walk })], [cou.y, () => courier(cou.x, cou.y, .95, T, cou.flip)], ...(cars || []).filter(c => vis(c[0], c[1], 50)).map(c => [c[1], () => car(c[0], c[1], c[2], c[3], T)])].sort((a, b) => a[0] - b[0]); draw.forEach(d => d[1]());
-    for (const i of IDS) this.pin(PTS[i][0], PTS[i][1], LABEL[i], save.got[i], i.length); if (pieces() === 6) this.pin(398, 378, 'Торт', false, 1, true);
+    for (const i of SPOTS) this.pin(PTS[i][0], PTS[i][1], LABEL[i], i === 'lakhta' ? save.lak : save.got[i], i.length, false, i); if (cakeOpen()) this.pin(398, 378, 'Торт', false, 1, true);
     gull(gl.x, gl.y - 40, 1, T, Math.sin(gl.a) > 0, true);
     if (say) { g.font = '800 14px Man'; const w = g.measureText(say.s).width + 26, sx = clamp(M.x, x + w / 2 + 8, x + W - w / 2 - 8); box(sx - w / 2, M.y - 112, w, 32, 13, '#fff', INK, 2.500); txt(say.s, sx, M.y - 95.500, 14, INK); }
     g.restore(); snowfall(T, 64, .95); vignette();
     // счёт
-    box(10, 12, 208, 44, 15, '#fffaf0', INK, 3); IDS.forEach((i, n) => cakePiece(32 + n * 33, 34, .92, save.got[i])); if (save.bonus) { box(10, 64, 126, 28, 11, '#ff3f86', INK, 2.500); txt('Бонус с собой', 73, 78.500, 13.500, '#fff'); }
+    box(10, 12, 208, 44, 15, '#fffaf0', INK, 3); IDS.forEach((i, n) => cakePiece(32 + n * 33, 34, .92, save.got[i] && !(this.fly && this.fly.n === n))); if (save.bonus) { box(10, 64, 126, 28, 11, '#ff3f86', INK, 2.500); txt('Бонус с собой', 73, 78.500, 13.500, '#fff'); }
     // стрелка к ближайшему
-    if (!overlay && !M.walk) { const c = pieces() === 6 ? [[398, 378]] : IDS.filter(i => !save.got[i]).map(i => PTS[i]); let b = null, bd = 1e9; for (const p of c) { const d = Math.hypot(p[0] - M.x, p[1] - M.y); if (d < bd) { bd = d; b = p; } } if (b && (b[0] < x + 20 || b[0] > x + W - 20 || b[1] < y + 70 || b[1] > y + H - 20)) { const a = Math.atan2(b[1] - M.y, b[0] - M.x); at(M.x - x + Math.cos(a) * 82, M.y - y - 30 + Math.sin(a) * 82, 1 + Math.sin(T * 6) * .1, () => poly([18, 0, -9, -14, -3, 0, -9, 14], '#ff3f86', INK, 2.800), a); } }
+    if (!overlay && !M.walk) { const c = cakeOpen() ? (save.cake ? [] : [[398, 378]]) : pieces() === 6 ? [PTS.lakhta] : IDS.filter(i => !save.got[i]).map(i => PTS[i]); let b = null, bd = 1e9; for (const p of c) { const d = Math.hypot(p[0] - M.x, p[1] - M.y); if (d < bd) { bd = d; b = p; } } if (b && (b[0] < x + 20 || b[0] > x + W - 20 || b[1] < y + 70 || b[1] > y + H - 20)) { const a = Math.atan2(b[1] - M.y, b[0] - M.x); at(M.x - x + Math.cos(a) * 82, M.y - y - 30 + Math.sin(a) * 82, 1 + Math.sin(T * 6) * .1, () => poly([18, 0, -9, -14, -3, 0, -9, 14], '#ff3f86', INK, 2.800), a); } }
+    if (this.fly) { const f = this.fly; if (!overlay) f.t += .016; const u = clamp((f.t - .5) / .9, 0, 1), e = u * u * (3 - 2 * u); cakePiece(lerp(M.x - x, 32 + f.n * 33, e), lerp(M.y - y - 96, 34, e) - Math.sin(e * Math.PI) * 50, lerp(2.4, .92, e), true); if (f.t > .5 && !f.s) { f.s = 1; snd('jump'); } if (u >= 1) { this.fly = null; snd('win'); say = { s: 'Уже ' + pieces() + ' из 6!', t: 2.4 }; } }
     if (stick && stick.on) { circ(stick.x, stick.y, 46, '#ffffff55', '#1b245066', 3); circ(stick.x + stick.dx * 32, stick.y + stick.dy * 32, 20, '#ffcf4a', INK, 3); }
     else if (!pieces() && T < 14 && !overlay && !M.walk) { box(W / 2 - 158, H - 84, 316, 50, 17, '#fffaf0', INK, 3); txt(matchMedia('(hover:hover)').matches ? 'Клик или стрелки: идти' : 'Коснись места, и Маша пойдёт', W / 2, H - 58, 14, INK); }
   },
-  pin(a, b, label, on, ph, big) {
+  pin(a, b, label, on, ph, big, id) {
     const y = b - 34 + Math.sin(T * 3 + ph) * 4; if (a < camX - 80 || a > camX + W + 80 || y < camY - 60 || y > camY + H + 60) return; glow(a, y, big ? 60 : 40, on ? '110,240,160' : GOLD, .6); poly([a - 7, y + 12, a + 7, y + 12, a, y + 23], INK); circ(a, y, big ? 23 : 17, on ? vgrad(y - 17, y + 17, '#b4f7cc', '#4cc583') : vgrad(y - 17, y + 17, '#ffe795', '#ffb02e'), INK, 2.800);
-    if (on) line([a - 7, y, a - 2, y + 6, a + 8, y - 6], INK, 3.500); else cakePiece(a, y, big ? 1.15 : .8, true);
+    if (on && save.cake) star(a, y + .5, 11, true); else if (on) line([a - 7, y, a - 2, y + 6, a + 8, y - 6], INK, 3.500); else if (id === 'lakhta') { const c = pieces() === 6 ? INK : '#8a7a55'; ell(a - 3.5, y + 6, 5, 3.8, c); line([a + .5, y + 6, a + .5, y - 9, a + 8, y - 6], c, 2.800); } else cakePiece(a, y, big ? 1.15 : .8, true);
     g.font = '800 13.5px Man'; const w = g.measureText(label).width + 16; box(a - w / 2, y - (big ? 50 : 43), w, 22, 9, '#fff', INK, 2.200); txt(label, a, y - (big ? 38.500 : 31.500), 13.500, INK);
   },
   down(x, y) { if (overlay) return; stick = { x, y, dx: 0, dy: 0, on: false }; },
   move(x, y, d) { if (!d || !stick) return; const dx = x - stick.x, dy = y - stick.y, l = Math.hypot(dx, dy); if (l > 14) stick.on = true; if (stick.on) { const q = Math.max(46, l); stick.dx = dx / q; stick.dy = dy / q; } },
-  up(x, y) { if (stick && !stick.on && !overlay) { let tx = x + camX, ty = y + camY; for (const i of IDS) if (Math.abs(tx - PTS[i][0]) < 48 && ty > PTS[i][1] - 82 && ty < PTS[i][1] + 28) { tx = PTS[i][0]; ty = PTS[i][1] + 14; if (near === i) { ACT_help(i); stick = null; return; } } if (pieces() === 6 && Math.abs(tx - 398) < 32 && ty > 290 && ty < 400) { tx = 398; ty = 392; if (near === 'cake') near = null; } M.path = pathTo(tx, ty); } stick = null; }
+  up(x, y) { if (stick && !stick.on && !overlay) { let tx = x + camX, ty = y + camY; for (const i of SPOTS) if (Math.abs(tx - PTS[i][0]) < 48 && ty > PTS[i][1] - 82 && ty < PTS[i][1] + 28) { tx = PTS[i][0]; ty = PTS[i][1] + 14; if (near === i) { ACT_help(i); stick = null; return; } } if (cakeOpen() && Math.abs(tx - 398) < 32 && ty > 290 && ty < 400) { tx = 398; ty = 392; if (near === 'cake') near = null; } M.path = pathTo(tx, ty); } stick = null; }
 };
 
 /* ---------- мини-игра ---------- */
 const play = {
-  update(dt) { if (!overlay && S && !S.fin) GAMES[cur].update(dt); },
+  update(dt) {
+    if (overlay || !S || S.fin) return; const G = GAMES[cur];
+    if (S.clear) { S.clear += dt; S.inv = 0; fxStep(dt); if (S.clear > .5 && S.clear < 1.7 && Math.random() < dt * 7) burst(rnd(60, W - 60), rnd(H * .2, H * .5), ['#ffcf4a', '#ff6f9f', '#7fd6ff', '#7fe0a3'], 14); if (S.clear > 2.6) finish(); return; }
+    G.update(dt); if (S.fin) return;
+    if (G.goal && !save.got[cur] && S.win) { S.clear = .01; S.end = 0; snd('win'); setTimeout(() => snd('win'), 420); }
+    const r = save.rec[cur]; if (save.got[cur] && r && S.score > r && !S.nr) { S.nr = 1; snd('win'); pop(W / 2, H * .32, 'Новый рекорд!', '#ffcf4a'); }
+  },
   draw() {
     if (!S) return; g.save(); if (S.shake) g.translate(rnd(-5, 5), rnd(-5, 5)); GAMES[cur].draw(); vignette(); fxDraw(); g.restore();
     const s = Math.floor(S.score) + ''; g.font = '800 25px Man'; const w = Math.max(74, g.measureText(s).width + 32); box(10, 12, w, 44, 15, '#fffaf0', INK, 3); txt(s, 10 + w / 2, 35, 25, INK);
-    const G = GAMES[cur]; if (!save.got[cur]) { const p = clamp(S.score / G.goal, 0, 1); box(w + 18, 20, 86, 28, 11, '#1b2450cc'); if (p > .02) box(w + 21, 23, 80 * p, 22, 8, p >= 1 ? '#7fe0a3' : '#ff6f9f'); cakePiece(w + 101, 34, .85, p >= 1); }
-    if (S.lives > 0 || (cur !== 'net' && cur !== 'tower')) for (let i = 0; i < Math.max(3, S.lives); i++) heart(26 + i * 28, 77, .92, i < S.lives);
+    const G = GAMES[cur]; if (cur !== 'lakhta' && !save.got[cur]) { const p = clamp(S.prog || 0, 0, 1); box(w + 18, 20, 86, 28, 11, '#1b2450cc', '#ffffff88', 1.500); if (p > .02) box(w + 21, 23, 80 * p, 22, 8, p >= 1 ? '#7fe0a3' : '#ff6f9f'); cakePiece(w + 101, 34, .85, p >= 1); } else if (cur !== 'lakhta' || S.rec) { const b = Math.max(save.rec[cur] || 0, S.score | 0); box(w + 18, 20, 116, 28, 11, S.nr ? '#ff3f86' : '#1b2450cc'); txt(S.nr ? 'Рекорд!' : 'Рекорд ' + b, w + 76, 34.500, 13.500, '#fff'); }
+    if (S.lives > 0 || !['net', 'tower', 'lakhta'].includes(cur)) for (let i = 0; i < Math.max(3, S.lives); i++) heart(26 + i * 28, 77, .92, i < S.lives);
+    if (S.clear) {
+      const t = S.clear, u = clamp(t * 2.4, 0, 1), sz = 5.2 * (1 + Math.sin(u * Math.PI) * .25) * Math.min(1, u * 1.3) * (t > 2.1 ? Math.max(.2, 1 - (t - 2.1) * 1.9) : 1), y = H * .4 - (t > 2.1 ? (t - 2.1) * 420 : 0);
+      g.fillStyle = 'rgba(16,20,60,' + Math.min(.62, t * 1.5) + ')'; g.fillRect(-9, -9, W + 18, H + 18);
+      at(W / 2, y, 1, () => { for (let i = 0; i < 12; i++) { const a = i * TAU / 12, R = 250 * u; poly([0, 0, Math.cos(a) * R, Math.sin(a) * R, Math.cos(a + .2) * R, Math.sin(a + .2) * R], '#ffd86a2e'); } }, t * .5);
+      glow(W / 2, y, 190 * u, GOLD, .7); cakePiece(W / 2, y, sz, true); fxDraw();
+      if (t > .35) { bounce('КУСОЧЕК ТВОЙ!', W / 2, H * .4 + 128, 37, '#ffcf4a', S.t); IDS.forEach((i, n) => cakePiece(W / 2 - 100 + n * 40, H * .4 + 186, 1.05, save.got[i] || i === cur)); }
+    }
   },
-  down(x, y) { if (!overlay && S && !S.fin && !S.end) GAMES[cur].down(x, y); }, move(x, y, d) { const G = GAMES[cur]; if (!overlay && G.move) G.move(x, y, d); }, key(c) { if (!overlay && GAMES[cur].key && !S.fin) GAMES[cur].key(c); }
+  down(x, y) { if (!overlay && S && !S.fin && !S.end && !S.clear) GAMES[cur].down(x, y); }, move(x, y, d) { const G = GAMES[cur]; if (!overlay && G.move && !S.clear) G.move(x, y, d); }, key(c) { if (!overlay && GAMES[cur].key && !S.fin && !S.clear) GAMES[cur].key(c); }
 };
 function finish() {
-  if (S.fin) return; S.fin = true; const G = GAMES[cur], sc = Math.floor(S.score), old = save.rec[cur] || 0, best = sc > old, first = !save.got[cur] && sc >= G.goal; if (best) save.rec[cur] = sc; if (first) save.got[cur] = 1; store(); if (first || (best && old)) snd('win');
-  const left = 6 - pieces();
-  show(card(first ? 'Есть кусочек торта!' : best && old ? 'Новый рекорд!' : 'Неплохо!', `<div class="num">${sc}</div><p class="sub">Рекорд: ${save.rec[cur] || 0}</p>${first ? `<div class="badge">${left ? 'Осталось собрать: ' + left : 'Торт собран!'}</div>` : !save.got[cur] ? `<div class="badge no">До кусочка не хватило ${G.goal - sc}</div>` : ''}`, first ? [['map', left ? 'На карту' : 'Домой, к торту'], ['again', 'Ещё раз', 'alt']] : [['again', 'Ещё раз'], ['map', 'На карту', 'alt']]));
+  if (S.fin) return; S.fin = true; const G = GAMES[cur], sc = Math.floor(S.score), old = save.rec[cur] || 0, best = sc > old, first = !save.got[cur] && !!S.win && cur !== 'lakhta'; if (best) save.rec[cur] = sc; if (!first && G.goal && !save.got[cur]) { save.fail = save.fail || {}; save.fail[cur] = (save.fail[cur] || 0) + 1; } if (first) { save.got[cur] = 1; map.fly = { t: 0, n: IDS.indexOf(cur) }; } store(); if (first || (best && old)) snd('win');
+  const left = 6 - pieces(), num = `<div class="num">${sc}</div><p class="sub">Рекорд: ${save.rec[cur] || 0}</p>`;
+  if (cur === 'lakhta') { const f = !S.rec; return show(card(f ? 'Лахта сияет!' : best && old ? 'Новый рекорд!' : 'Концерт окончен', f ? '<p>Тебя услышал весь Питер, и гости уже в пути. Осталось главное: задуть 35 свечек</p>' : num, f ? [['cake', 'К торту!'], ['map', 'Ещё погуляю', 'alt']] : [['again', 'Ещё раз'], ['map', 'На карту', 'alt']])); }
+  if (first) return show(card(left ? 'Есть кусочек торта!' : 'Торт собран!', `<div class="badge">Игра пройдена. ${left ? 'Осталось кусочков: ' + left : 'Все 6 кусочков у тебя'}</div><p>Теперь здесь можно играть без конца и улучшать свой рекорд: ${save.rec[cur]}</p>`, [['map', left ? 'За следующим' : 'Дальше'], ['again', 'Играть на рекорд', 'alt']]));
+  if (!save.got[cur]) { const n = save.fail[cur]; return show(card(n > 2 ? 'Курьер спешит на помощь' : 'Почти!', `<div class="badge no">Пройдено ${Math.min(99, Math.round((S.prog || 0) * 100))}%</div><p>${n > 2 ? 'Он может сам привезти этот кусочек, чтобы свечки не ждали. А игра останется здесь, на рекорд' : 'В следующий раз будет полегче'}</p>`, n > 2 ? [['gift', 'Пусть привезёт'], ['again', 'Ещё попытка', 'alt']] : [['again', 'Ещё раз'], ['map', 'На карту', 'alt']])); }
+  show(card(best && old ? 'Новый рекорд!' : 'Неплохо!', num, [['again', 'Ещё раз'], ['map', 'На карту', 'alt']]));
 }
 
 /* ---------- торт ---------- */
@@ -276,7 +295,7 @@ const FRUIT = {
   pine() { poly([-12, 9, 8, -13, 15, 5, 2, 14], vgrad(-13, 14, '#fff07a', '#f2b829'), INK, 1.800); line([-6, 6, 8, -7], '#d99a1e88', 1.300); line([0, 9, 10, -1], '#d99a1e88', 1.300); }
 };
 function bloom(x, y, r, c, lw, rot) { at(x, y, 1, () => { g.beginPath(); for (let i = 0; i <= 60; i++) { const a = i * TAU / 60, q = r * (.72 + .28 * Math.cos(a * 6)); g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); g.strokeStyle = c; g.lineWidth = lw; g.lineJoin = 'round'; g.stroke(); circ(0, 0, r * .24, null, c, lw); }, rot || 0); }
-function slant(str, x, y, size, rot, t) { at(x, y, 1, () => { g.transform(1, 0, -.16, 1, 0, 0); g.font = '800 ' + size + 'px Man'; const ws = [...str].map(c => g.measureText(c).width + size * .02); let X = -ws.reduce((a, b) => a + b, 0) / 2; [...str].forEach((c, i) => { at(X + ws[i] / 2, (i % 2 ? -1 : 1) * size * .035 + (t === undefined ? 0 : Math.sin(t * 2.500 + i * .6) * size * .05), 1, () => txt(c, 0, 0, size * (i % 3 === 1 ? 1.060 : 1), '#1d4fb4', { s: '#1d4fb4', lw: size * .05 }), ((i * 7) % 5 - 2) * .035); X += ws[i]; }); }, rot); }
+function slant(str, x, y, size, rot, t, col) { col = col || '#1d4fb4'; at(x, y, 1, () => { g.transform(1, 0, -.16, 1, 0, 0); g.font = '800 ' + size + 'px Man'; const ws = [...str].map(c => g.measureText(c).width + size * .02); let X = -ws.reduce((a, b) => a + b, 0) / 2; [...str].forEach((c, i) => { at(X + ws[i] / 2, (i % 2 ? -1 : 1) * size * .035 + (t === undefined ? 0 : Math.sin(t * 2.500 + i * .6) * size * .05), 1, () => txt(c, 0, 0, size * (i % 3 === 1 ? 1.060 : 1), col, { s: col, lw: size * .05 }), ((i * 7) % 5 - 2) * .035); X += ws[i]; }); }, rot); }
 const TA = 164, TB = 112;
 function drawCake(cy) {
   ell(W / 2, cy + 142, 190, 30, '#1b245040');
@@ -299,11 +318,11 @@ function makeCandles() { const c = []; for (let i = 0; i < 35; i++) { const a = 
 const cakeY = () => Math.max(H * .53, 372);
 function cakeStart(useMic) {
   C.go = true; C.t = 0;
-  if (useMic && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(st => { if (scene !== cake) { st.getTracks().forEach(t => t.stop()); return; } audio(); const an = AC.createAnalyser(); an.fftSize = 1024; AC.createMediaStreamSource(st).connect(an); mic = { st, an, buf: new Uint8Array(an.fftSize) }; C.mic = true; C.t = 0; }).catch(() => { C.note = 'Микрофон закрыт, туши пальцем'; });
+  if (useMic && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) (() => { try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch (e) {} })(), navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(st => { if (scene !== cake) { st.getTracks().forEach(t => t.stop()); return; } audio(); const an = AC.createAnalyser(); an.fftSize = 1024; AC.createMediaStreamSource(st).connect(an); mic = { st, an, buf: new Uint8Array(an.fftSize) }; C.mic = true; C.t = 0; }).catch(() => { C.note = 'Микрофон закрыт, туши пальцем'; });
 }
 const cake = {
   enter() { S = base({}); C = { c: makeCandles(), t: 0, go: false, last: null, wind: 0, acc: 0, relit: false }; show(card('35 свечек', '<p>Задуй все как можно быстрее. Можно по-настоящему подуть в микрофон, можно водить пальцем по огонькам</p><p class="sub">Звук никуда не отправляется и не записывается</p>', [['cakeGo', 'Дуть в микрофон', '', 'mic'], ['cakeGo', 'Тушить пальцем', 'alt', 'tap']])); },
-  leave() { if (mic) { mic.st.getTracks().forEach(t => t.stop()); mic = null; } S = null; },
+  leave() { if (mic) { mic.st.getTracks().forEach(t => t.stop()); mic = null; } try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} S = null; },
   puff(c) { if (!c.on || !C.go || C.done) return; c.on = false; c.off = C.t; snd('puff'); S.fx.push({ p: 1, x: c.x, y: cakeY() + c.dy - 34, vx: rnd(-12, 12), vy: -190, c: '#cfd6ee', t: .1 }); },
   update(dt) {
     fxStep(dt); if (!C.go || overlay) return; if (!C.done) C.t += dt; C.wind = Math.max(0, C.wind - dt * 2.500);
@@ -330,18 +349,20 @@ const cake = {
 };
 const party = {
   time: 0,
-  enter() { this.f = []; this.n = 0; this.shown = false; happyBirthday(); },
+  enter() { this.f = []; this.n = 0; this.shown = false; this.hb = 0; },
+  leave() { if (hbOut) { hbOut.gain.value = 0; hbOut = null; } },
   update(dt) {
+    if ((this.hb -= dt) <= 0) this.hb = happyBirthday();
     if ((this.n -= dt) < 0) { this.n = rnd(.35, .8); this.f.push({ x: rnd(50, W - 50), y: rnd(H * .1, H * .36), t: 0, c: pick(['#ffcf4a', '#ff6f9f', '#7fd6ff', '#8ee0a8', '#c9a2ff']), k: pick([1, 2]) }); if (T > 1) snd('boom'); } this.f.forEach(f => f.t += dt); this.f = this.f.filter(f => f.t < 1.800);
-    if (T > 2.6 && !this.shown) { this.shown = true; const sum = IDS.reduce((a, i) => a + (save.rec[i] || 0), 0); show(card('Маша, с 35-летием!', `<p>Пусть интернет не падает, лифт приезжает сразу, а курьер находит парадную с первого раза. И пусть тортов в этом году будет много</p><p>Юля</p><p class="sub">${this.time ? 'Свечки: ' + this.time.toFixed(1) + ' с. ' : ''}Сумма рекордов: ${sum}</p>`, [['close', 'Смотреть салют'], ['map', 'Гулять дальше', 'alt']]), true); }
+    if (T > 2.6 && !this.shown) { this.shown = true; const sum = IDS.reduce((a, i) => a + (save.rec[i] || 0), 0); show(card('Маша, с 35-летием!', `<p>Пусть ветер с Невы дует только в спину, мосты сводятся ровно к твоему приходу, а солнце заглядывает в Питер чаще, чем обещали. Пусть в каждом заказе будет то, чего хотелось, и что-то хорошее сверху</p><p>И пусть 35 years later всё самое интересное только начинается</p><p>Юля</p><p class="sub">${this.time ? 'Свечки: ' + this.time.toFixed(1) + ' с. ' : ''}Сумма рекордов: ${sum}</p>`, [['close', 'Смотреть салют'], ['fin', 'Дальше', 'alt']]), true); }
   },
   draw() {
     g.fillStyle = vgrad(0, H, '#0d1238', '#2b2f78', '#7a4f95'); g.fillRect(0, 0, W, H); stars(T, 80, H * .55); aurora(T, H * .06, .4);
     for (const f of this.f) { glow(f.x, f.y, 150, { '#ffcf4a': GOLD, '#ff6f9f': PINK, '#7fd6ff': CYAN, '#8ee0a8': '120,240,160', '#c9a2ff': '190,140,255' }[f.c], clamp(1 - f.t * .8, 0, .8)); const p = Math.min(1, f.t / .7), e = 1 - Math.pow(1 - p, 3); g.globalAlpha = clamp(1.900 - f.t * 1.150, 0, 1); for (let r = 1; r <= 2; r++) for (let i = 0; i < 14; i++) { const a = i * TAU / 14 + r * .2, d = e * (r * 38 + f.k * 10); line([f.x + Math.cos(a) * d * .8, f.y + Math.sin(a) * d * .8 + f.t * f.t * 16, f.x + Math.cos(a) * d, f.y + Math.sin(a) * d + f.t * f.t * 18], r === 1 ? '#fff' : f.c, 3); } g.globalAlpha = 1; }
-    const b = H * .56; lakhta(318, b, 1.15, 1); isaac(78, b + 4, 1); for (let i = 0; i < 6; i++) house(i * 72 - 18, b + 52, 70, 50 + (i * 31 % 32), 12, PASTEL[i % 6], seeded(i + 2)); garland(-6, b - 14, W + 6, b - 14, 16, 16, T); g.fillStyle = vgrad(b + 50, H, '#dfe7ff', '#8d9bdc'); g.fillRect(0, b + 50, W, H); lamp(28, b + 74); lamp(232, b + 74); courier(330, b + 118, 1.500, T, true); masha(W / 2 - 30, b + 128, 2, { t: T, pose: 'cheer', happy: true }); duck(64, b + 124, 1.200, T, false); snowfall(T, 60); vignette();
-    if (this.shown && !overlay) { box(W / 2 - 140, H - 76, 280, 46, 17, '#fffaf0', INK, 3); txt('Касание: погулять ещё', W / 2, H - 52, 16, INK); }
+    const b = H * .56; lakhta(318, b, 1.15, 1); isaac(78, b + 4, 1); for (let i = 0; i < 6; i++) house(i * 72 - 18, b + 52, 70, 50 + (i * 31 % 32), 12, PASTEL[i % 6], seeded(i + 2)); garland(-6, b - 14, W + 6, b - 14, 16, 16, T); g.fillStyle = vgrad(b + 50, H, '#dfe7ff', '#8d9bdc'); g.fillRect(0, b + 50, W, H); lamp(28, b + 74); lamp(232, b + 74); rainbowCat(((T * 55) % (W + 420)) - 90, b - 150 + Math.sin(T * 2) * 14, T); gull(58 + Math.sin(T * .7) * 18, b + 20 + Math.sin(T * 1.6) * 8, 1.05, T, Math.cos(T * .7) < 0, true); item('dog', 226, b + 112 - Math.abs(Math.sin(T * 5)) * 9, 1.35, 0); courier(330, b + 118, 1.500, T, true); if (T > 1 && !overlay) { label('Заказ № 35 доставлен', 288, b + 176); for (let i = 0; i < 5; i++) star(238 + i * 24, b + 146, 10, T % 6 > 1 + i * .3); } masha(W / 2 - 30, b + 128, 2, { t: T, pose: 'cheer', happy: true }); duck(64, b + 124, 1.200, T, false); snowfall(T, 60); vignette();
+    if (this.shown && !overlay) { box(W / 2 - 140, H - 76, 280, 46, 17, '#fffaf0', INK, 3); txt('Касание: дальше', W / 2, H - 52, 16, INK); }
   },
-  down() { if (this.shown && !overlay) go(map); }
+  down() { if (this.shown && !overlay) ACT.fin(); }
 };
 
 /* ---------- ввод ---------- */
@@ -351,7 +372,7 @@ cv.addEventListener('pointermove', e => { if (scene.move && (e.pointerId === pid
 const pu = e => { if (e.pointerId !== pid) return; pid = null; if (scene.up) scene.up(...pos(e)); }; cv.addEventListener('pointerup', pu); cv.addEventListener('pointercancel', e => { if (e.pointerId === pid) { pid = null; stick = null; } });
 document.addEventListener('touchmove', e => { if (!ov.contains(e.target)) e.preventDefault(); }, { passive: false }); document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => { if (e.code === 'Escape' && scene !== title && scene !== story) { $('bList').onclick(); return; } if (e.target.tagName === 'BUTTON') return; if (/Arrow|Space/.test(e.code)) e.preventDefault(); if (!keys[e.code]) { audio(); if (scene.key && !overlay) scene.key(e.code); } keys[e.code] = true; }); addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const q in keys) keys[q] = false; });
-document.addEventListener('visibilitychange', () => { if (document.hidden && scene === play && S && !S.fin && !overlay) openList(); });
+document.addEventListener('visibilitychange', () => { if (AC) document.hidden ? AC.suspend().catch(() => {}) : AC.resume().catch(() => {}); if (document.hidden && scene === play && S && !S.fin && !overlay) openList(); });
 
 /* ---------- цикл ---------- */
 let lastT = 0;
@@ -361,5 +382,5 @@ function frame(n) {
   if (iris < 1) { iris = Math.min(1, iris + dt * 2.200); const r = Math.pow(iris, 1.800) * Math.hypot(W, H) * .56; g.beginPath(); g.rect(-5, -5, W + 10, H + 10); g.arc(W / 2, H / 2, r, 0, TAU, true); g.fillStyle = '#141a45'; g.fill(); }
 }
 muteUI();
-const h = location.hash.slice(1); if (h === 'tort') go(cake); else if (h === 'salut') go(party); else go(title);
+const h = location.hash.slice(1); if (h === 'tort') go(cake); else if (h === 'salut') go(party); else if (h === 'lahta') ACT.play('lakhta'); else if (h === 'snachala') { save = { got: {}, rec: {}, bonus: 0, seen: 0, cake: 0, gull: 0 }; store(); history.replaceState(null, '', location.pathname); go(title); } else go(title);
 (document.fonts ? Promise.race([Promise.all([document.fonts.load('800 20px Man', 'Маша'), document.fonts.load('800 20px Man', '35')]), new Promise(r => setTimeout(r, 1500))]) : Promise.resolve()).catch(() => {}).then(() => { buildMap(); requestAnimationFrame(frame); });
