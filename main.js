@@ -56,7 +56,7 @@ ov.addEventListener('pointerdown', () => { const n = performance.now(); ovDown =
 ov.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || (e.detail && !ovDown)) return; audio(); snd('click'); const f = ACT[b.dataset.a]; if (f) f(b.dataset.v); });
 const card = (h, body, btns) => `<div class="card" role="dialog"><h2>${h}</h2>${body}<div class="row">${btns.map(b => `<button class="${b[2] || ''}" data-a="${b[0]}" data-v="${b[3] || ''}">${b[1]}</button>`).join('')}</div></div>`;
 const ACT = {
-  start() { if (!history.state) hold(); hide(); go(save.seen ? map : story); },
+  start() { if (!history.state) hold(); hide(); go(story); },
   play(v) { hide(); cur = v; go(play); GAMES[v].init(); if (save.bonus) { save.bonus = 0; store(); } },
   again(v) { ACT.play(v || cur); },
   map() { hide(); go(map); },
@@ -106,6 +106,7 @@ function bounce(s, x, y, size, col, t) {
   [...s].forEach((c, i) => { at(X + ws[i] / 2, y + Math.sin(t * 2.2 + i * .7) * size * .06, 1, () => { txt(c, size * .03, size * .07, size, INK, { s: INK, lw: size * .24 }); txt(c, 0, 0, size, col, { s: INK, lw: size * .17 }); }, Math.sin(i * 2.3 + 1) * .07); X += ws[i]; });
 }
 const LINES = ['29 декабря. Маша просыпается, а\u00a0торта\u00a0нет', 'Ночью его кусочки разлетелись по\u00a0всему Питеру', 'Собери 6 кусочков, и\u00a0можно задувать свечки'];
+const storyLine = i => { const n = pieces(); return i < 2 || !n ? LINES[i] : n < 6 ? `${n} из\u00a06 уже нашлись. Ищем остальные!` : 'Все 6 кусочков нашлись! Торт\u00a0снова\u00a0дома'; };
 const story = {
   update() { if (T > 3) { const i = (T - 3) / 3.4 | 0; if (i > 2) end(); } },
   draw() {
@@ -123,9 +124,9 @@ const story = {
     box(222, fy - 46, 130, 12, 5, '#8a5a3c', INK, 2.500); line([236, fy - 34, 236, fy + 22], INK, 6); line([338, fy - 34, 338, fy + 22], INK, 6); ell(287, fy - 48, 44, 8, '#fff', INK, 2.200);
     if (i === 0) txt('?', 287, fy - 86 + Math.sin(T * 5) * 4, 54, '#d92f6b', { s: '#fff', lw: 8 });
     if (i === 1) for (let n = 0; n < 6; n++) { const a = n * TAU / 6 + .4, d = q * 100; cakePiece(287 + Math.cos(a) * d - 40 * Math.min(1, q), fy - 80 + Math.sin(a) * d - q * 20, 1.5, true); }
-    if (i === 2) for (let n = 0; n < 6; n++) cakePiece(62 + n * 55, fy - 440 + Math.sin(T * 4 + n) * 6, 1.45, q > n * .3);
+    if (i === 2) for (let n = 0; n < 6; n++) cakePiece(62 + n * 55, fy - 440 + Math.sin(T * 4 + n) * 6, 1.45, q > n * .3 && (!pieces() || !!save.got[IDS[n]]));
     masha(150, fy + 44, 2.1, { t: T, pose: i === 2 ? 'cheer' : 'stand', home: true, hat: false, sad: i < 2 });
-    vignette(); box(20, H - 134, W - 40, 88, 22, '#fffaf0', INK, 3.500); const words = LINES[i].split(' '), rows = ['']; g.font = '800 18px Man'; words.forEach(w => { const l = rows.length - 1; if (g.measureText(rows[l] + ' ' + w).width > W - 84) rows.push(w); else rows[l] = (rows[l] + ' ' + w).trim(); }); rows.forEach((r, n) => txt(r, W / 2, H - 90 + (n - (rows.length - 1) / 2) * 25, 18, INK));
+    vignette(); box(20, H - 134, W - 40, 88, 22, '#fffaf0', INK, 3.500); const words = storyLine(i).split(' '), rows = ['']; g.font = '800 18px Man'; words.forEach(w => { const l = rows.length - 1; if (g.measureText(rows[l] + ' ' + w).width > W - 84) rows.push(w); else rows[l] = (rows[l] + ' ' + w).trim(); }); rows.forEach((r, n) => txt(r, W / 2, H - 90 + (n - (rows.length - 1) / 2) * 25, 18, INK));
     txt('Касание: дальше', W / 2, H - 24, 13, '#fff');
   },
   down() { if (T < .5) return; if (T < 3) T = 3; else T = 3 + (((T - 3) / 3.4 | 0) + 1) * 3.4; snd('click'); }, key() { this.down(); }
@@ -245,7 +246,7 @@ const map = {
     if (!overlay && !M.walk) { const c = cakeOpen() ? (save.cake ? [] : [[398, 378]]) : pieces() === 6 ? [PTS.lakhta] : IDS.filter(i => !save.got[i]).map(i => PTS[i]); let b = null, bd = 1e9; for (const p of c) { const d = Math.hypot(p[0] - M.x, p[1] - M.y); if (d < bd) { bd = d; b = p; } } if (b && (b[0] < x + 20 || b[0] > x + W - 20 || b[1] < y + 70 || b[1] > y + H - 20)) { const a = Math.atan2(b[1] - M.y, b[0] - M.x); at(M.x - x + Math.cos(a) * 82, M.y - y - 30 + Math.sin(a) * 82, 1 + Math.sin(T * 6) * .1, () => poly([18, 0, -9, -14, -3, 0, -9, 14], '#ff3f86', INK, 2.800), a); } }
     if (this.fly) { const f = this.fly; const u = clamp((f.t - .5) / .9, 0, 1), e = u * u * (3 - 2 * u); cakePiece(lerp(M.x - x, 32 + f.n * 33, e), lerp(M.y - y - 96, 34, e) - Math.sin(e * Math.PI) * 50, lerp(2.4, .92, e), true); if (f.t > .5 && !f.s) { f.s = 1; snd('jump'); } if (u >= 1) { this.fly = null; snd('win'); say = { s: 'Уже ' + pieces() + ' из 6!', t: 2.4 }; } }
     if (stick && stick.on) { circ(stick.x, stick.y, 46, '#ffffff55', '#1b245066', 3); circ(stick.x + stick.dx * 32, stick.y + stick.dy * 32, 20, '#ffcf4a', INK, 3); }
-    else if (!pieces() && T < 14 && !overlay && !M.walk) { box(W / 2 - 158, H - 84, 316, 50, 17, '#fffaf0', INK, 3); txt(matchMedia('(hover:hover)').matches ? 'Клик или стрелки: идти' : 'Коснись места, и Маша пойдёт', W / 2, H - 58, 14, INK); }
+    else if (!pieces() && T < 14 && !overlay && !M.walk) { box(W / 2 - 158, H - 84, 316, 50, 17, '#fffaf0', INK, 3); txt(matchMedia('(hover:hover)').matches ? 'Кликни на кусочек, и Маша пойдёт' : 'Коснись кусочка, и Маша пойдёт', W / 2, H - 58, 14, INK); }
   },
   pin(a, b, label, on, ph, big, id) {
     const y = b - 34 + Math.sin(T * 3 + ph) * 4; if (a < camX - 80 || a > camX + W + 80 || y < camY - 60 || y > camY + H + 60) return; glow(a, y, big ? 60 : 40, on ? '110,240,160' : GOLD, .6); poly([a - 7, y + 12, a + 7, y + 12, a, y + 23], INK); circ(a, y, big ? 23 : 17, on ? vgrad(y - 17, y + 17, '#b4f7cc', '#4cc583') : vgrad(y - 17, y + 17, '#ffe795', '#ffb02e'), INK, 2.800);
