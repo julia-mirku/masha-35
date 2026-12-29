@@ -112,6 +112,7 @@ function render(name) {
   for (const [i, b, d, n, v] of ev) { const a = note(i, Math.round(d * sp * 50) / 50, n); let p = ((Math.round(b * sp * SR) % N) + N) % N; for (let j = 0; j < a.length; j++) { z[p] += a[j] * v; if (++p === N) p = 0; } }
   const w = new Float32Array(N); for (const [D, fb] of [[1187, .74], [1433, .72], [1733, .7], [2011, .68]]) { const q = new Float32Array(D); let p = 0, lp = 0; for (let c = 0; c < 2; c++) for (let i = c ? 0 : Math.max(0, N - SR); i < N; i++) { const y = q[p]; lp += (y - lp) * .5; q[p] = z[i] + lp * fb; if (++p === D) p = 0; if (c) w[i] += y; } }
   let e = 0; for (let i = 0; i < N; i++) { z[i] = z[i] + w[i] * .07; e += z[i] * z[i]; } const q = .15 / Math.sqrt(e / N || 1); for (let i = 0; i < N; i++) { const s = z[i] * q, a = s < 0 ? -s : s; z[i] = a > .5 ? Math.sign(s) * (.5 + .45 * Math.tanh((a - .5) / .45)) : s; }
+  for (const q in NOTE) delete NOTE[q];
   return z;
 }
 return { render, score, STYLE, SR };
@@ -137,5 +138,5 @@ function music() {
     q.gain.setValueAtTime(0, t); q.gain.linearRampToValueAtTime(scene === cake ? .6 : scene === play ? .62 : .78, t + .35); s.connect(q); q.connect(mGain); s.start(); PL.src = s; PL.gain = q;
     if (list) s.onended = () => { if (PL.src === s) { PL.src = PL.gain = null; PL.on = null; PL.map++; } };
     const nx = [MAPLIST[(PL.map + 1) % MAPLIST.length], ...Object.values(PLACE), 'wish'].find(n => !SONGS[n]); if (nx) setTimeout(() => song(nx), 2500);
-  });
+  }).catch(() => { PL.busy = false; });
 }

@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
+<meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#1b2450">
 <title>Маша. 35 years later</title>
 <meta property="og:title" content="Маша. 35 years later">
 <meta property="og:description" content="Торт пропал. Найти его может только Маша">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://julia-mirku.github.io/masha-35/">
-<meta property="og:image" content="https://julia-mirku.github.io/masha-35/cover.jpg?v=3">
+<meta property="og:image" content="https://julia-mirku.github.io/masha-35/cover.jpg?v=4">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='4' y='15' width='24' height='13' rx='3' fill='%23ff6f9f'/><path d='M4 19q4 5 8 0t8 0 8 0v-3H4z' fill='%23fff6e6'/><rect x='14.5' y='7' width='3' height='9' fill='%237fd6ff'/><path d='M16 1q4 4 0 7-4-3 0-7z' fill='%23ffb52e'/></svg>">
 <style>
 @font-face{font-family:Man;src:url(manrope-cyrillic.woff2) format("woff2");font-weight:200 800;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
@@ -23,15 +24,16 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .big #stage{border-radius:26px;box-shadow:0 0 0 6px #0d1230,0 30px 80px #0009}
 #bar{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));display:flex;gap:8px;z-index:3}
 button{font:800 17px/1.15 Man,system-ui,sans-serif;color:#1b2450;border:3px solid #1b2450;border-radius:16px;background:linear-gradient(#ffe07f,#ffbf33);padding:13px 20px;cursor:pointer;box-shadow:0 4px 0 #1b2450;transition:transform .08s,box-shadow .08s,background .15s;touch-action:manipulation}
-button:hover{filter:brightness(1.06)}
+@media(hover:hover){button:hover{filter:brightness(1.06)}}
 button:active{transform:translateY(4px);box-shadow:0 0 0 #1b2450}
 button:focus-visible{outline:3px solid #ff4f8b;outline-offset:3px}
 button.alt{background:linear-gradient(#fff,#e4ebfb)}
 #bar button{width:46px;height:46px;padding:0;border-radius:14px;background:#fff;display:grid;place-items:center}
-#bar button:hover{background:#ffe9a8}
+@media(hover:hover){#bar button:hover{background:#ffe9a8}}
 #bar svg{width:22px;height:22px}
 #ov{position:absolute;inset:0;z-index:5;display:none;place-items:center;padding:16px;background:#10173a99;overflow:auto;touch-action:pan-y}
 #ov.on{display:grid}
+#ov.clear{pointer-events:none}#ov.clear>*{pointer-events:auto}
 #ov.clear{background:none;place-items:end center;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 .card{width:100%;max-width:350px;background:linear-gradient(#fffdf6,#ffeedb);border:4px solid #1b2450;border-radius:26px;padding:22px 20px 20px;text-align:center;box-shadow:0 8px 0 #1b2450;animation:pop .28s cubic-bezier(.2,1.4,.5,1)}
 @keyframes pop{from{transform:scale(.85);opacity:0}}
@@ -47,8 +49,9 @@ button.alt{background:linear-gradient(#fff,#e4ebfb)}
 .recs b{font-weight:800;color:#d92f6b;font-variant-numeric:tabular-nums;text-align:right}
 .list{display:grid;gap:9px;margin-top:16px}
 .list button{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;background:#fff;padding:11px 14px;font-size:16px}
-.list button:hover{background:#ffe9a8}
+@media(hover:hover){.list button:hover{background:#ffe9a8}}
 .list i{font-style:normal;font-size:13.5px;color:#56608c;font-weight:700;white-space:nowrap}
+@media (orientation:landscape) and (max-height:480px){#ov,#ov.clear{position:fixed;place-items:center}#bar{position:fixed}}
 </style>
 </head>
 <body>
@@ -60,11 +63,11 @@ button.alt{background:linear-gradient(#fff,#e4ebfb)}
 </div>
 <div id="ov"></div>
 </div>
-<script src="gfx.js?v=3"></script>
-<script src="art.js?v=3"></script>
-<script src="games.js?v=3"></script>
-<script src="lakhta.js?v=3"></script>
-<script src="music.js?v=3"></script>
-<script src="main.js?v=3"></script>
+<script src="gfx.js?v=4"></script>
+<script src="art.js?v=4"></script>
+<script src="games.js?v=4"></script>
+<script src="lakhta.js?v=4"></script>
+<script src="music.js?v=4"></script>
+<script src="main.js?v=4"></script>
 </body>
 </html>

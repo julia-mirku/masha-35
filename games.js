@@ -41,7 +41,7 @@ const GAMES = {
   /* ---------- 1. Лифт ---------- */
   lift: {
     name: 'Лифт', goal: 1, place: 'Парадная', aim: 'Спустись с 35 этажа на первый',
-    how: 'Лови подарки, облетай ёлки',
+    how: 'Лови подарки, облетай ёлки, коробки и гантели',
     init() { S = base({ x: W / 2, tx: W / 2, obj: [], next: fresh() ? 5.2 : .6, dist: 0, tut: fresh() ? 1 : 0, mv: 0, gw: 'Гав! Ёлка моя!' }); },
     update(dt) {
       if (fxStep(dt)) return;
@@ -99,7 +99,7 @@ const GAMES = {
     how: 'Коснись, и Маша прыгнет. Второе касание в воздухе: ещё выше',
     init() { S = base({ y: 0, vy: 0, j: 0, obs: [], man: [], d: 0, nx: 520, hy: [], jumps: 0, gw: 'Кря, я пас!' }); },
     update(dt) {
-      if (fxStep(dt)) return;
+      if (fxStep(dt)) return; if (S.run) S.run += dt;
       const v = Math.min(480, 205 + S.t * 5) * (S.ez = S.ez || ease()); S.v = v; S.d += v * dt; S.score += v * dt / 12; S.prog = S.score / 1000; if (S.prog >= 1) S.win = 1; S.hy.unshift([S.t, S.y]); if (S.hy.length > 60) S.hy.pop();
       S.vy += 1750 * dt; S.y += S.vy * dt; if (S.y > 0) { S.y = 0; S.vy = 0; S.j = 0; }
       S.nx -= v * dt;
@@ -142,7 +142,7 @@ const GAMES = {
       for (const m of S.man) item('mandarin', m.x, gy + m.y, .85, S.t * 2);
       if (!blink()) masha(92, gy + 10 + S.y, 1.15, { t: S.t, pose: S.y < 0 ? 'jump' : S.end ? 'stand' : 'walk', sad: S.end });
       for (let i = 0; i < (S.guard || 0); i++) { const q = S.hy.find(z => z[0] < S.t - .13 * (i + 1)); duck(62 - i * 25, gy + 11 + (q ? q[1] : 0) * .8, .8, S.t + i, false); }
-      if (S.run) { S.run += .016; duck(60 - S.run * 160, gy + 10 - Math.abs(Math.sin(S.run * 9)) * 22, .85, S.t * 2, true); if (S.run > 1) S.run = 0; }
+      if (S.run) { duck(60 - S.run * 160, gy + 10 - Math.abs(Math.sin(S.run * 9)) * 22, .85, S.t * 2, true); if (S.run > 1) S.run = 0; }
       if (fresh() && S.jumps < 3) { const o = S.obs.find(q => q.x > 92), nr = o && o.x < 92 + (S.v || 205) * .42; if (S.y < -20 && S.j === 1) label('Ещё раз: выше', 210, gy - 150); else if (nr && !S.y) { label('Жми!', 190, gy - 130, '#ffe07f'); finger(190, gy - 90, S.t); } else if (!S.y) label('Касание: прыжок', 200, gy - 130); }
       if (!S.y && !S.end) for (let i = 0; i < 7; i++) { const u = (S.t * 3 + i / 7) % 1; g.globalAlpha = (1 - u) * .8; circ(82 - u * 46, gy + 10 - Math.sin(u * 3) * (8 + i * 2), 2.400 - u, '#fff'); } g.globalAlpha = 1;
       snowfall(S.t, 60);
@@ -360,7 +360,7 @@ const GAMES = {
       }
       for (const o of S.it) {
         const y0 = o.y, mid = 156 + (by - 156) * .45;
-        if (o.hang && o.y > mid - 60 && S.mv < 40) { o.hang -= dt; if (o.hang < 0) o.hang = 0; o.y += Math.sin(S.t * 5) * .3; continue; }
+        if (o.hang && o.y > mid - 60 && S.mv < 40) { o.hang -= dt; if (o.hang < 0) o.hang = 0; o.y += Math.sin(S.t * 5) * 18 * dt; continue; }
         o.y += o.v * dt; o.r += dt * (o.cake ? 0 : .7); const u = clamp((o.y - 156) / 190, 0, 1); o.x = o.cake ? lerp(S.cx, o.lx, Math.min(1, u)) + Math.sin(S.t * 3.5 + o.a) * 90 * u : lerp(o.x0, o.xt, u * (2 - u));
         if (o.sw && o.y > mid) { o.k = o.sw; o.bad = BADK.includes(o.k); o.gift = !o.bad; o.sw = null; o.tag = o.tag && 'Это уже ловим!'; o.pf = .01; snd('puff'); tone(o.bad ? 300 : 500, 0, .12, .09, 'square', o.bad ? 150 : 900); if (o.bad && !S.say) this.talk(pick(['Сырка не было, положили ' + ACC[o.k], 'Заменили на ' + ACC[o.k], 'Почти то же самое!'])); }
         if (o.pf) o.pf += dt;

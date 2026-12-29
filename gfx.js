@@ -50,6 +50,17 @@ function vignette() {
   if (vigH !== H) { vigH = H; vig = document.createElement('canvas'); vig.width = 200; vig.height = Math.round(H / 2); const q = vig.getContext('2d'), z = q.createRadialGradient(100, H * .23, 60, 100, H * .25, H * .34); z.addColorStop(0, 'rgba(20,12,60,0)'); z.addColorStop(1, 'rgba(20,12,60,.34)'); q.fillStyle = z; q.fillRect(0, 0, 200, H / 2); }
   g.drawImage(vig, 0, 0, W, H);
 }
-/* качество: если устройство не успевает, картинка чуть мягче, зато плавно */
-let QF = 1, qn = 0, qs = 0;
-function quality(ms) { if (ms > 120 || document.hidden) return; qs += ms; if (++qn < 75) return; const a = qs / qn; qn = qs = 0; if (a > 23 && cap > 1) { cap = Math.max(1, cap - .5); QF = Math.max(.4, QF - .25); fit(); } }
+/* качество: если устройство не успевает, картинка чуть мягче, зато плавно.
+   Берётся середина замеров, поэтому одна заминка ничего не портит. Если мягкая картинка скорости не добавила
+   (телефон сам держит 30 кадров, например при экономии заряда), чёткость возвращается */
+let QF = 1; const QA = []; let q0 = null, qlock = 0, qok = 0, qup = 0;
+function quality(ms) {
+  if (ms > 400 || document.hidden || T < .6) return; QA.push(ms); if (QA.length < 60 && !(QA.length >= 15 && ms > 90)) return;
+  const m = QA.sort((a, b) => a - b)[QA.length >> 1]; QA.length = 0;
+  if (m <= 23) { q0 = null; if (cap < 2.5 && m < 18 && qup < 2 && scene !== play && ++qok >= 8) { qok = 0; qup++; cap += .5; QF = Math.min(1, QF + .25); fit(); } return; } qok = 0; if (m < qlock * 1.35) return;
+  if (cap > 1) { if (!q0) q0 = { m, cap, QF }; cap = Math.max(1, Math.min(cap, dpr) - .5); QF = Math.max(.4, QF - .25); fit(); }
+  else if (q0 && m > q0.m * .85) { cap = q0.cap; QF = q0.QF; qlock = m; q0 = null; fit(); }
+  else { qlock = m; q0 = null; }
+}
+/* телефон выгрузил графику, пока игра была свёрнута: готовые рисунки нарисовать заново */
+function redrawAll() { for (const o of [BANK, GL]) for (const n in o) delete o[n]; FL.length = 0; vigH = 0; base0 = null; }

@@ -2,7 +2,7 @@
 /* Рисование: всё векторное, без картинок */
 const W = 400; let H = 760;
 const cv = document.getElementById('c');
-let g = cv.getContext('2d');
+let g = cv.getContext('2d', { alpha: false });
 const TAU = Math.PI * 2, INK = '#1b2450';
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.random() * a.length | 0];
@@ -173,7 +173,7 @@ const ART = {
   dill() { for (const q of [-9, -4, 0, 4, 9]) { line([0, 16, q, -12], '#2f9a4c', 2.4); circ(q, -13, 3.4, '#55c46c'); circ(q * .7, -4, 2.6, '#55c46c'); } box(-4, 6, 8, 5, 1, '#ff6f9f', INK, 1.4); },
   sock() { g.beginPath(); g.moveTo(-8, -17); g.lineTo(5, -17); g.lineTo(5, 3); g.lineTo(14, 8); g.quadraticCurveTo(17, 17, 6, 16); g.lineTo(-5, 12); g.quadraticCurveTo(-9, 9, -8, 3); g.closePath(); g.fillStyle = '#9b7be0'; g.fill(); g.strokeStyle = INK; g.lineWidth = 2; g.stroke(); line([-6, -10, 4, -10], '#fff', 3); },
   feed() { box(-13, -15, 26, 32, 4, '#59c0a8', INK, 2); txt('КОРМ', 0, -6, 7, '#fff'); circ(0, 7, 5, '#fff'); poly([-5, 5, -4, -1, 0, 3], '#fff'); poly([5, 5, 4, -1, 0, 3], '#fff'); circ(-2, 7, 1, INK); circ(2, 7, 1, INK); },
-  weight() { box(-9, -3, 18, 6, 1, '#7d88b0', INK, 1.8); box(-18, -11, 10, 22, 3, '#4c5788', INK, 2); box(8, -11, 10, 22, 3, '#4c5788', INK, 2); }
+  weight() { box(-9, -3, 18, 6, 1, '#fff', INK, 1.8); box(-18, -11, 10, 22, 3, '#ff7a4d', INK, 2); box(8, -11, 10, 22, 3, '#ff7a4d', INK, 2); }
 };
 const NAMES = { syrok: 'сырок', mandarin: 'мандарин', champ: 'шампанское', candle: 'свечки', milk: 'молоко', cheese: 'сыр', avocado: 'авокадо', coffee: 'кофе', brick: 'кирпич', dill: 'укроп', sock: 'носок', feed: 'корм', weight: 'гантеля' };
 function item(k, x, y, s, rot) { at(x, y, s || 1, () => stamp('it' + k, 0, 0, 28, 36, 56, 60, () => { ART[k](); g.globalCompositeOperation = 'source-atop'; ell(-6, -9, 8, 5, '#ffffff40'); g.globalCompositeOperation = 'source-over'; }), rot); }
@@ -211,7 +211,7 @@ function heart(x, y, s, on) {
 }
 function cakePiece(x, y, s, on) {
   const p = g.globalAlpha; if (!on) g.globalAlpha = p * .33;
-  stamp('piece', x, y, 18 * s, 22 * s, 36 * s, 38 * s, () => { g.scale(s, s); poly([-14, 2, 9, -9, 15, 2, 15, 13, -14, 13], '#f7d49d', INK, 2); poly([-14, 2, 9, -9, 15, 2], '#fffdf6', INK, 2); box(-13, 6, 27, 3, 0, '#ffcf4a'); g.beginPath(); g.moveTo(5, -3); g.bezierCurveTo(-4, -8, -1, -17, 5, -15); g.bezierCurveTo(12, -17, 14, -8, 5, -3); g.fillStyle = '#ee2f45'; g.fill(); g.strokeStyle = INK; g.lineWidth = 1.600; g.stroke(); poly([5, -14, 0, -17, 4, -18, 6, -20, 7, -17, 10, -17], '#5dbb4e'); });
+  const z = s > 2 ? 5 : 1.5; at(x, y, s / z, () => stamp('piece' + z, 0, 0, 18 * z, 22 * z, 36 * z, 38 * z, () => { g.scale(z, z); poly([-14, 2, 9, -9, 15, 2, 15, 13, -14, 13], '#f7d49d', INK, 2); poly([-14, 2, 9, -9, 15, 2], '#fffdf6', INK, 2); box(-13, 6, 27, 3, 0, '#ffcf4a'); g.beginPath(); g.moveTo(5, -3); g.bezierCurveTo(-4, -8, -1, -17, 5, -15); g.bezierCurveTo(12, -17, 14, -8, 5, -3); g.fillStyle = '#ee2f45'; g.fill(); g.strokeStyle = INK; g.lineWidth = 1.600; g.stroke(); poly([5, -14, 0, -17, 4, -18, 6, -20, 7, -17, 10, -17], '#5dbb4e'); }));
   g.globalAlpha = p;
 }
 /* Дом Петербурга с фасадом. x,y: левый нижний угол */

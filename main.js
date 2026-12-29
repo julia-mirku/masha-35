@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id), ov = $('ov');
 /* ---------- память ---------- */
 const KEY = 'masha35'; let save = { got: {}, rec: {}, bonus: 0, seen: 0, cake: 0, gull: 0 };
 try { save = Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+if (save.pend) { save.got[save.pend] = 1; delete save.pend; }
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 const IDS = ['order', 'lift', 'ice', 'net', 'bridge', 'tower'];
 const cakeOpen = () => pieces() === 6 && !!(save.lak || save.cake);
@@ -45,16 +46,17 @@ function fit() {
   const st = $('stage').style; st.width = sw + 'px'; st.height = sh + 'px'; st.left = (w - sw) / 2 + 'px'; st.top = (h - sh) / 2 + 'px';
   k = sw / W; H = sh / k; dpr = Math.min(window.devicePixelRatio || 1, cap, 1150 / sw); cv.width = Math.round(sw * dpr); cv.height = Math.round(sh * dpr); vw = sw; vh = sh;
 }
-addEventListener('resize', fit); fit();
+addEventListener('resize', () => { fit(); if (scene === play && cur === 'lakhta' && S) GAMES.lakhta.geo(); }); fit(); cv.addEventListener('contextrestored', () => { redrawAll(); if (scene === map) buildMap(); });
 
 /* ---------- панели ---------- */
-let overlay = false;
-function show(html, clear) { ov.innerHTML = html; ov.className = 'on' + (clear ? ' clear' : ''); overlay = true; const b = ov.querySelector('button'); if (b && matchMedia('(hover:hover)').matches) b.focus({ preventScroll: true }); }
+let overlay = false, ovDown = false, ovT = 0;
+function show(html, clear) { ov.innerHTML = html; ov.className = 'on' + (clear ? ' clear' : ''); overlay = true; ovDown = false; ovT = performance.now() + (S && S.fin ? 700 : 200); const b = ov.querySelector('button'); if (b && matchMedia('(hover:hover)').matches) b.focus({ preventScroll: true }); }
 function hide() { ov.className = ''; ov.innerHTML = ''; overlay = false; if (document.activeElement) document.activeElement.blur(); }
-ov.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; audio(); snd('click'); const f = ACT[b.dataset.a]; if (f) f(b.dataset.v); });
+ov.addEventListener('pointerdown', () => { const n = performance.now(); ovDown = n > ovT; if (!ovDown) ovT = Math.max(ovT, n + 380); }); // частые касания из игры не нажимают кнопки
+ov.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || (e.detail && !ovDown)) return; audio(); snd('click'); const f = ACT[b.dataset.a]; if (f) f(b.dataset.v); });
 const card = (h, body, btns) => `<div class="card" role="dialog"><h2>${h}</h2>${body}<div class="row">${btns.map(b => `<button class="${b[2] || ''}" data-a="${b[0]}" data-v="${b[3] || ''}">${b[1]}</button>`).join('')}</div></div>`;
 const ACT = {
-  start() { hide(); go(save.seen ? map : story); },
+  start() { if (!history.state) hold(); hide(); go(save.seen ? map : story); },
   play(v) { hide(); cur = v; go(play); GAMES[v].init(); if (save.bonus) { save.bonus = 0; store(); } },
   again(v) { ACT.play(v || cur); },
   map() { hide(); go(map); },
@@ -73,10 +75,11 @@ function ACT_help(v) {
   if (v === 'lakhta') { const n = pieces(); if (n < 6) return show(card('Лахта Центр', `<p>Самая высокая башня Европы пока молчит. Она заиграет, когда соберёшь все 6 кусочков</p><p class="sub">Сейчас: ${n} из 6</p>`, [['close', 'Понятно']])); return show(card(G.name, `<p>${G.how}</p>${save.lak ? `<p class="sub">Игра на рекорд: быстрее и три жизни${r ? '. Рекорд: ' + r : ''}</p>` : ''}`, [['play', save.lak ? 'На рекорд' : 'Играть', '', v], ['close', 'Потом', 'alt']])); }
   show(card(G.name, `<p>${G.how}</p><p class="sub">${save.got[v] ? 'Кусочек уже твой, теперь игра на рекорд' : G.aim + ', и кусочек твой'}${r ? '. Рекорд: ' + r : ''}</p>${save.bonus ? '<div class="badge">Бонус от курьера включён</div>' : ''}`, [['play', save.got[v] ? 'На рекорд' : 'Поехали', '', v], ['close', 'Потом', 'alt']]));
 }
+const won = () => scene === play && S && (S.clear || S.done), hold = () => { try { history.pushState(1, ''); } catch (e) {} };
 function openList() {
-  show(`<div class="card" role="dialog"><h2>Все игры</h2><p class="sub">Кусочков торта: ${pieces()} из 6</p><div class="list">${IDS.map(i => `<button data-a="tele" data-v="${i}"><span>${GAMES[i].name}</span><i>${save.rec[i] ? 'рекорд ' + save.rec[i] : save.got[i] ? 'готово' : 'ещё не играла'}</i></button>`).join('')}${pieces() === 6 ? `<button data-a="tele" data-v="lakhta"><span>Огни Лахты</span><i>${save.rec.lakhta ? 'рекорд ' + save.rec.lakhta : 'башня ждёт'}</i></button>` : ''}${cakeOpen() ? `<button data-a="cake"><span>Задуть свечки</span><i>${save.cake ? 'рекорд ' + save.cake.toFixed(1) + ' с' : 'торт ждёт'}</i></button>` : ''}</div><div class="row"><button data-a="${scene === play ? 'map' : 'close'}">${scene === play ? 'Выйти на карту' : 'Закрыть'}</button>${scene === play ? '<button class="alt" data-a="close">Продолжить игру</button>' : ''}</div></div>`);
+  show(`<div class="card" role="dialog"><h2>Все игры</h2><p class="sub">Кусочков торта: ${pieces()} из 6</p><div class="list">${IDS.map(i => `<button data-a="tele" data-v="${i}"><span>${GAMES[i].name}</span><i>${save.rec[i] ? 'рекорд ' + save.rec[i] : save.got[i] ? 'готово' : 'ещё не играла'}</i></button>`).join('')}${pieces() === 6 ? `<button data-a="tele" data-v="lakhta"><span>Огни Лахты</span><i>${save.rec.lakhta ? 'рекорд ' + save.rec.lakhta : 'башня ждёт'}</i></button>` : ''}${cakeOpen() ? `<button data-a="cake"><span>Задуть свечки</span><i>${save.cake ? 'рекорд ' + save.cake.toFixed(1) + ' с' : 'торт ждёт'}</i></button>` : ''}</div><div class="row"><button data-a="close">${scene === play ? 'Продолжить игру' : 'Закрыть'}</button>${scene === play ? '<button class="alt" data-a="map">Выйти на карту</button>' : ''}</div></div>`);
 }
-$('bList').onclick = () => { audio(); if (scene === title || scene === story) return; if (overlay) { if (!(scene === play && S && S.fin)) hide(); return; } openList(); };
+$('bList').onclick = () => { audio(); if (scene === title || scene === story || won()) return; if (overlay) { if (!(scene === play && S && S.fin)) hide(); return; } openList(); };
 function muteUI() { $('sOn').style.display = muted ? 'none' : ''; $('sOff').style.display = muted ? '' : 'none'; if (mGain) mGain.gain.value = muted ? 0 : 1; }
 $('bSnd').onclick = () => { audio(); muted = !muted; try { localStorage.setItem(KEY + 'mute', muted ? '1' : '0'); } catch (e) {} muteUI(); };
 
@@ -196,10 +199,12 @@ function pathTo(tx, ty) {
 }
 const ROUTE = [[579, 399], [579, 719], [949, 719], [949, 1027], [579, 1027], [579, 1417], [949, 1417], [949, 399]];
 const px1 = document.createElement('canvas'); px1.width = px1.height = 1;
-function mapLost() { try { const q = px1.getContext('2d', { willReadFrequently: true }); q.clearRect(0, 0, 1, 1); q.drawImage(base0, 300, 300, 1, 1, 0, 0, 1, 1); return q.getImageData(0, 0, 1, 1).data[3] === 0; } catch (e) { return false; } }
+function mapLost() { if (g.isContextLost && /Chrome/.test(navigator.userAgent)) return false; try { const q = px1.getContext('2d', { willReadFrequently: true }); q.clearRect(0, 0, 1, 1); q.drawImage(base0, 300, 300, 1, 1, 0, 0, 1, 1); return q.getImageData(0, 0, 1, 1).data[3] === 0; } catch (e) { return false; } }
 const map = {
-  enter() { if (!base0 || mapLost()) { base0 = null; buildMap(); } stick = null; M.path = []; near = null; for (const i of SPOTS) if (Math.hypot(PTS[i][0] - M.x, PTS[i][1] + 14 - M.y) < 27) near = i; if (!cou) { cou = { i: 2, x: 700, y: 719, wait: 0, flip: false }; gl = { x: 1000, y: 620, a: 0 }; } camX = clamp(M.x - W / 2, 0, MW - W); camY = clamp(M.y - H * .52, 0, MH - H); if (pieces() === 6 && !save.met) { save.met = 1; store(); setTimeout(() => { if (scene === map) { snd('bell'); show(card('Дзынь! Курьер', '<p>Торт собран, свечки доставлены! Осталось позвать весь город на праздник. Сыграй ему на Лахта Центре</p>', [['play', 'На Лахту!', '', 'lakhta'], ['close', 'Дойду сама', 'alt']])); } }, 500); } },
+  enter() { if (base0 && mapLost()) redrawAll(); if (!base0) buildMap(); stick = null; M.path = []; near = null; for (const i of SPOTS) if (Math.hypot(PTS[i][0] - M.x, PTS[i][1] + 14 - M.y) < 27) near = i; if (!near && save.cake && Math.hypot(398 - M.x, 392 - M.y) < 22) near = 'cake'; if (!cou) { cou = { i: 2, x: 700, y: 719, wait: 0, flip: false }; gl = { x: 1000, y: 620, a: 0 }; } camX = clamp(M.x - W / 2, 0, MW - W); camY = clamp(M.y - H * .52, 0, MH - H); if (pieces() === 6 && !save.met) { save.met = 1; store(); setTimeout(() => { if (scene === map) { snd('bell'); show(card('Дзынь! Курьер', '<p>Торт собран, свечки доставлены! Осталось позвать весь город на праздник. Сыграй ему на Лахта Центре</p>', [['play', 'На Лахту!', '', 'lakhta'], ['close', 'Дойду сама', 'alt']])); } }, 2600); } },
+  leave() { this.fly = null; say = null; },
   update(dt) {
+    if (this.fly && !overlay) this.fly.t += dt;
     if (!cars) cars = [[300, 410, '#ffcf4a', 1, 74], [1100, 393, '#ff6f9f', -1, 60], [800, 730, '#7fd6ff', 1, 82], [420, 712, '#8ee0a8', -1, 66], [700, 1428, '#ff9a5a', 1, 70], [1000, 1410, '#c9a2ff', -1, 58], [1000, 1034, '#fff', 1, 64]];
     for (const c of cars) { const ax = (M.x - c[0]) * c[3], stop = Math.abs(M.y - c[1]) < 26 && ax > -8 && ax < 66; c[5] = lerp(c[5] === undefined ? 1 : c[5], stop ? 0 : 1, Math.min(1, dt * 6)); c[0] += c[3] * c[4] * c[5] * dt; if (c[0] > MW + 40) c[0] = 200; if (c[0] < 200) c[0] = c[3] > 0 ? 200 : MW + 40; }
     if (M.walk) { const l = foot[foot.length - 1]; if (!l || Math.hypot(l[0] - M.x, l[1] - M.y) > 13) { foot.push([M.x, M.y, foot.length % 2 ? 3 : -3, T]); if (foot.length > 44) foot.shift(); } }
@@ -212,7 +217,7 @@ const map = {
     if (say) { say.t -= dt; if (say.t < 0) say = null; } if (overlay) return;
     // места
     let n = null; for (const i of SPOTS) if (Math.hypot(PTS[i][0] - M.x, PTS[i][1] + 14 - M.y) < 27) n = i; if (cakeOpen() && Math.hypot(398 - M.x, 392 - M.y) < 22) n = 'cake';
-    if (n && n !== near) { near = n; M.path = []; stick = null; snd('good'); if (n === 'cake') show(card('Торт ждёт', '<p>Все кусочки на месте. 35 свечек горят, пора задувать</p>', [['cake', 'К торту!'], ['close', 'Потом', 'alt']])); else ACT_help(n); } if (!n) near = null;
+    if (n && n !== near) { near = n; M.path = []; stick = null; snd('good'); if (n === 'cake') show(card('Торт ждёт', '<p>Все кусочки на месте. 35 свечек горят, пора задувать</p>', [['cake', 'К торту!'], ...(save.cake ? [['party', 'Салют и поздравление', 'alt']] : []), ['close', 'Потом', 'alt']])); else ACT_help(n); } if (!n) near = null;
     // курьер
     if (cou.wait > 0) cou.wait -= dt; const [cx, cy] = ROUTE[cou.i], cd = Math.hypot(cx - cou.x, cy - cou.y); if (cd < 4) cou.i = (cou.i + 1) % ROUTE.length; else { cou.x += (cx - cou.x) / cd * 92 * dt; cou.y += (cy - cou.y) / cd * 92 * dt; if (Math.abs(cx - cou.x) > 5) cou.flip = cx < cou.x; }
     if (cou.wait <= 0 && !save.bonus && Math.hypot(cou.x - M.x, cou.y - M.y) < 42) { cou.wait = 25; save.bonus = 1; store(); snd('win'); say = { s: 'Бонус на следующую игру!', t: 2.8 }; }
@@ -238,7 +243,7 @@ const map = {
     box(10, 12, 208, 44, 15, '#fffaf0', INK, 3); IDS.forEach((i, n) => cakePiece(32 + n * 33, 34, .92, save.got[i] && !(this.fly && this.fly.n === n))); if (save.bonus) { box(10, 64, 126, 28, 11, '#ff3f86', INK, 2.500); txt('Бонус с собой', 73, 78.500, 13.500, '#fff'); }
     // стрелка к ближайшему
     if (!overlay && !M.walk) { const c = cakeOpen() ? (save.cake ? [] : [[398, 378]]) : pieces() === 6 ? [PTS.lakhta] : IDS.filter(i => !save.got[i]).map(i => PTS[i]); let b = null, bd = 1e9; for (const p of c) { const d = Math.hypot(p[0] - M.x, p[1] - M.y); if (d < bd) { bd = d; b = p; } } if (b && (b[0] < x + 20 || b[0] > x + W - 20 || b[1] < y + 70 || b[1] > y + H - 20)) { const a = Math.atan2(b[1] - M.y, b[0] - M.x); at(M.x - x + Math.cos(a) * 82, M.y - y - 30 + Math.sin(a) * 82, 1 + Math.sin(T * 6) * .1, () => poly([18, 0, -9, -14, -3, 0, -9, 14], '#ff3f86', INK, 2.800), a); } }
-    if (this.fly) { const f = this.fly; if (!overlay) f.t += .016; const u = clamp((f.t - .5) / .9, 0, 1), e = u * u * (3 - 2 * u); cakePiece(lerp(M.x - x, 32 + f.n * 33, e), lerp(M.y - y - 96, 34, e) - Math.sin(e * Math.PI) * 50, lerp(2.4, .92, e), true); if (f.t > .5 && !f.s) { f.s = 1; snd('jump'); } if (u >= 1) { this.fly = null; snd('win'); say = { s: 'Уже ' + pieces() + ' из 6!', t: 2.4 }; } }
+    if (this.fly) { const f = this.fly; const u = clamp((f.t - .5) / .9, 0, 1), e = u * u * (3 - 2 * u); cakePiece(lerp(M.x - x, 32 + f.n * 33, e), lerp(M.y - y - 96, 34, e) - Math.sin(e * Math.PI) * 50, lerp(2.4, .92, e), true); if (f.t > .5 && !f.s) { f.s = 1; snd('jump'); } if (u >= 1) { this.fly = null; snd('win'); say = { s: 'Уже ' + pieces() + ' из 6!', t: 2.4 }; } }
     if (stick && stick.on) { circ(stick.x, stick.y, 46, '#ffffff55', '#1b245066', 3); circ(stick.x + stick.dx * 32, stick.y + stick.dy * 32, 20, '#ffcf4a', INK, 3); }
     else if (!pieces() && T < 14 && !overlay && !M.walk) { box(W / 2 - 158, H - 84, 316, 50, 17, '#fffaf0', INK, 3); txt(matchMedia('(hover:hover)').matches ? 'Клик или стрелки: идти' : 'Коснись места, и Маша пойдёт', W / 2, H - 58, 14, INK); }
   },
@@ -258,7 +263,7 @@ const play = {
     if (overlay || !S || S.fin) return; const G = GAMES[cur];
     if (S.clear) { S.clear += dt; S.inv = 0; fxStep(dt); if (S.clear > .5 && S.clear < 1.7 && Math.random() < dt * 7) burst(rnd(60, W - 60), rnd(H * .2, H * .5), ['#ffcf4a', '#ff6f9f', '#7fd6ff', '#7fe0a3'], 14); if (S.clear > 2.6) finish(); return; }
     G.update(dt); if (S.fin) return;
-    if (G.goal && !save.got[cur] && S.win) { S.clear = .01; S.end = 0; snd('win'); setTimeout(() => snd('win'), 420); }
+    if (G.goal && !save.got[cur] && S.win) { S.clear = .01; S.end = 0; save.pend = cur; store(); snd('win'); setTimeout(() => snd('win'), 420); }
     const r = save.rec[cur]; if (save.got[cur] && r && S.score > r && !S.nr) { S.nr = 1; snd('win'); pop(W / 2, H * .32, 'Новый рекорд!', '#ffcf4a'); }
   },
   draw() {
@@ -277,10 +282,10 @@ const play = {
   down(x, y) { if (!overlay && S && !S.fin && !S.end && !S.clear) GAMES[cur].down(x, y); }, move(x, y, d) { const G = GAMES[cur]; if (!overlay && G.move && !S.clear) G.move(x, y, d); }, key(c) { if (!overlay && GAMES[cur].key && !S.fin && !S.clear) GAMES[cur].key(c); }
 };
 function finish() {
-  if (S.fin) return; S.fin = true; const G = GAMES[cur], sc = Math.floor(S.score), old = save.rec[cur] || 0, best = sc > old, first = !save.got[cur] && !!S.win && cur !== 'lakhta'; if (best) save.rec[cur] = sc; if (!first && G.goal && !save.got[cur]) { save.fail = save.fail || {}; save.fail[cur] = (save.fail[cur] || 0) + 1; } if (first) { save.got[cur] = 1; map.fly = { t: 0, n: IDS.indexOf(cur) }; } store(); if (first || (best && old)) snd('win');
+  if (S.fin) return; S.fin = true; delete save.pend; const G = GAMES[cur], sc = Math.floor(S.score), old = save.rec[cur] || 0, best = sc > old, first = !save.got[cur] && !!S.win && cur !== 'lakhta'; if (best) save.rec[cur] = sc; if (!first && G.goal && !save.got[cur]) { save.fail = save.fail || {}; save.fail[cur] = (save.fail[cur] || 0) + 1; } if (first) { save.got[cur] = 1; map.fly = { t: 0, n: IDS.indexOf(cur) }; } store(); if (first || (best && old)) snd('win');
   const left = 6 - pieces(), num = `<div class="num">${sc}</div><p class="sub">Рекорд: ${save.rec[cur] || 0}</p>`;
   if (cur === 'lakhta') { const f = !S.rec; return show(card(f ? 'Лахта сияет!' : best && old ? 'Новый рекорд!' : 'Концерт окончен', f ? '<p>Тебя услышал весь Питер, и гости уже в пути. Осталось главное: задуть 35 свечек</p>' : num, f ? [['cake', 'К торту!'], ['map', 'Ещё погуляю', 'alt']] : [['again', 'Ещё раз'], ['map', 'На карту', 'alt']])); }
-  if (first) return show(card(left ? 'Есть кусочек торта!' : 'Торт собран!', `<div class="badge">Игра пройдена. ${left ? 'Осталось кусочков: ' + left : 'Все 6 кусочков у тебя'}</div><p>Теперь здесь можно играть без конца и улучшать свой рекорд: ${save.rec[cur]}</p>`, [['map', left ? 'За следующим' : 'Дальше'], ['again', 'Играть на рекорд', 'alt']]));
+  if (first) return show(card(left ? 'Есть кусочек торта!' : 'Торт собран!', `<div class="badge">Игра пройдена<br>${left ? 'Осталось кусочков: ' + left : 'Все 6 кусочков у тебя'}</div><p>Теперь здесь можно играть без конца и улучшать свой рекорд: ${save.rec[cur] || 0}</p>`, [['map', left ? 'За следующим' : 'Дальше'], ['again', 'Играть на рекорд', 'alt']]));
   if (!save.got[cur]) { const n = save.fail[cur]; return show(card(n > 2 ? 'Курьер спешит на помощь' : 'Почти!', `<div class="badge no">Пройдено ${Math.min(99, Math.round((S.prog || 0) * 100))}%</div><p>${n > 2 ? 'Он может сам привезти этот кусочек, чтобы свечки не ждали. А игра останется здесь, на рекорд' : 'В следующий раз будет полегче'}</p>`, n > 2 ? [['gift', 'Пусть привезёт'], ['again', 'Ещё попытка', 'alt']] : [['again', 'Ещё раз'], ['map', 'На карту', 'alt']])); }
   show(card(best && old ? 'Новый рекорд!' : 'Неплохо!', num, [['again', 'Ещё раз'], ['map', 'На карту', 'alt']]));
 }
@@ -318,7 +323,7 @@ function makeCandles() { const c = []; for (let i = 0; i < 35; i++) { const a = 
 const cakeY = () => Math.max(H * .53, 372);
 function cakeStart(useMic) {
   C.go = true; C.t = 0;
-  if (useMic && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) (() => { try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch (e) {} })(), navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(st => { if (scene !== cake) { st.getTracks().forEach(t => t.stop()); return; } audio(); const an = AC.createAnalyser(); an.fftSize = 1024; AC.createMediaStreamSource(st).connect(an); mic = { st, an, buf: new Uint8Array(an.fftSize) }; C.mic = true; C.t = 0; }).catch(() => { C.note = 'Микрофон закрыт, туши пальцем'; });
+  if (useMic && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) (() => { try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch (e) {} })(), navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(st => { if (scene !== cake) { st.getTracks().forEach(t => t.stop()); return; } audio(); const an = AC.createAnalyser(); an.fftSize = 1024; AC.createMediaStreamSource(st).connect(an); mic = { st, an, buf: new Uint8Array(an.fftSize) }; C.mic = true; C.t = 0; }).catch(() => { C.note = 'Микрофон закрыт, туши пальцем'; if (C.c.every(c => c.on)) C.t = 0; });
 }
 const cake = {
   enter() { S = base({}); C = { c: makeCandles(), t: 0, go: false, last: null, wind: 0, acc: 0, relit: false }; show(card('35 свечек', '<p>Задуй все как можно быстрее. Можно по-настоящему подуть в микрофон, можно водить пальцем по огонькам</p><p class="sub">Звук никуда не отправляется и не записывается</p>', [['cakeGo', 'Дуть в микрофон', '', 'mic'], ['cakeGo', 'Тушить пальцем', 'alt', 'tap']])); },
@@ -367,12 +372,18 @@ const party = {
 
 /* ---------- ввод ---------- */
 let pid = null; const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; };
-cv.addEventListener('pointerdown', e => { e.preventDefault(); audio(); if (pid !== null) return; pid = e.pointerId; try { cv.setPointerCapture(pid); } catch (x) {} if (scene.down) scene.down(...pos(e)); });
-cv.addEventListener('pointermove', e => { if (scene.move && (e.pointerId === pid)) scene.move(...pos(e), true); });
+cv.addEventListener('pointerdown', e => { e.preventDefault(); audio(); stick = null; pid = e.pointerId; try { cv.setPointerCapture(pid); } catch (x) {} if (scene.down) scene.down(...pos(e)); });
+cv.addEventListener('pointermove', e => { if (pid === null && e.pointerType === 'touch') pid = e.pointerId; if (scene.move && (e.pointerId === pid)) scene.move(...pos(e), true); });
 const pu = e => { if (e.pointerId !== pid) return; pid = null; if (scene.up) scene.up(...pos(e)); }; cv.addEventListener('pointerup', pu); cv.addEventListener('pointercancel', e => { if (e.pointerId === pid) { pid = null; stick = null; } });
 document.addEventListener('touchmove', e => { if (!ov.contains(e.target)) e.preventDefault(); }, { passive: false }); document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => { if (e.code === 'Escape' && scene !== title && scene !== story) { $('bList').onclick(); return; } if (e.target.tagName === 'BUTTON') return; if (/Arrow|Space/.test(e.code)) e.preventDefault(); if (!keys[e.code]) { audio(); if (scene.key && !overlay) scene.key(e.code); } keys[e.code] = true; }); addEventListener('keyup', e => keys[e.code] = false); addEventListener('blur', () => { for (const q in keys) keys[q] = false; });
-document.addEventListener('visibilitychange', () => { if (AC) document.hidden ? AC.suspend().catch(() => {}) : AC.resume().catch(() => {}); if (document.hidden && scene === play && S && !S.fin && !overlay) openList(); });
+document.addEventListener('visibilitychange', () => {
+  if (AC) document.hidden ? AC.suspend().catch(() => {}) : AC.resume().catch(() => {});
+  if (document.hidden) { if (scene === play && S && !S.fin && !won() && !overlay) openList(); pid = null; stick = null; if (mic) { mic.st.getTracks().forEach(t => t.stop()); mic = null; } }
+  else if (base0 && mapLost()) { redrawAll(); if (scene === map) buildMap(); }
+});
+/* «Назад» на телефоне открывает список, а не выкидывает из игры. Второй раз подряд выходит */
+let backT = -9e9; addEventListener('popstate', () => { const n = performance.now(); if (scene === title || n - backT < 2500) { history.back(); return; } backT = n; hold(); if (!overlay && scene !== story && !won()) openList(); });
 
 /* ---------- цикл ---------- */
 let lastT = 0;

@@ -24,7 +24,7 @@ GAMES.lakhta = {
     if (S.done || S.end) return; const q = (this.y0 - y) / this.h, r = clamp(Math.floor(q), 0, 7), t = LK_T[S.i]; if (q < -.8 || q > 9) return;
     if (r === t || (q > t - .4 && q < t + 1.4)) {
       const fast = Math.max(0, Math.round(5 - S.w * 4)); S.combo++; S.n++; const add = 10 + fast; S.score += add; S.li[t] = 1; this.ring(t, S.i); burst(W / 2, this.y0 - (t + .5) * this.h, [LK_C[t], '#fff'], 8); if (fast > 2 && S.combo % 5 === 0) pop(W / 2, this.y0 - (t + 1) * this.h, pick(['Браво!', 'Маэстро!', 'Чисто!', 'Вот это слух!']), '#ffcf4a');
-      S.i++; S.w = 0; if (S.i === 25) { if (S.rec) { S.i = 0; pop(W / 2, H * .3, 'На бис!', '#ffcf4a'); snd('win'); } else { S.done = .01; snd('win'); } }
+      S.i++; S.w = 0; if (S.i === 25) { if (S.rec) { S.i = 0; pop(W / 2, H * .3, 'На бис!', '#ffcf4a'); snd('win'); } else { S.done = .01; save.lak = 1; store(); snd('win'); } }
     } else { S.combo = 0; S.miss++; S.li[r] = .5; tone(150, 0, .16, .12, 'triangle', 110); if (S.rec) hurt(x, y - 20, 'Мимо!'); else pop(x, y - 20, 'Ля-ля... не то', '#cfd8ff'); }
   },
   move() {}, key(c) { const n = c.startsWith('Digit') ? +c[5] - 1 : c === 'Space' ? LK_T[S.i] : -1; if (n >= 0 && n < 8) this.down(W / 2, this.y0 - (n + .5) * this.h); },
