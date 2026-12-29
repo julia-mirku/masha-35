@@ -360,7 +360,7 @@ const party = {
   update(dt) {
     if ((this.hb -= dt) <= 0) this.hb = happyBirthday();
     if ((this.n -= dt) < 0) { this.n = rnd(.35, .8); this.f.push({ x: rnd(50, W - 50), y: rnd(H * .1, H * .36), t: 0, c: pick(['#ffcf4a', '#ff6f9f', '#7fd6ff', '#8ee0a8', '#c9a2ff']), k: pick([1, 2]) }); if (T > 1) snd('boom'); } this.f.forEach(f => f.t += dt); this.f = this.f.filter(f => f.t < 1.800);
-    if (T > 2.6 && !this.shown) { this.shown = true; const sum = IDS.reduce((a, i) => a + (save.rec[i] || 0), 0); show(card('Маша, с 35-летием!', `<p>Пусть ветер с Невы дует только в спину, мосты сводятся ровно к твоему приходу, а солнце заглядывает в Питер чаще, чем обещали. Пусть в каждом заказе будет то, чего хотелось, и что-то хорошее сверху</p><p>И пусть 35 years later всё самое интересное только начинается</p><p>Юля</p><p class="sub">${this.time ? 'Свечки: ' + this.time.toFixed(1) + ' с. ' : ''}Сумма рекордов: ${sum}</p>`, [['close', 'Смотреть салют'], ['fin', 'Дальше', 'alt']]), true); }
+    if (T > 2.6 && !this.shown) { this.shown = true; show(card('Маша, с 35-летием!', '<p class="wish">Пусть интернет не падает,<br>лифт никогда не застревает,<br>а Самокат приезжает быстрее,<br>чем обещал</p><p class="sign">Юля</p>', [['close', 'Смотреть салют'], ['fin', 'Дальше', 'alt']]), true); }
   },
   draw() {
     g.fillStyle = vgrad(0, H, '#0d1238', '#2b2f78', '#7a4f95'); g.fillRect(0, 0, W, H); stars(T, 80, H * .55); aurora(T, H * .06, .4);
